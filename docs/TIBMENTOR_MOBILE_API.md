@@ -14,9 +14,9 @@ Bu hujjat TibMentor yangilanishida (TZ T-01…T-17) backendda nima o'zgarganini 
 | T-06 | Kurs, dars | Faqat kontenti bor dars va modullar qaytadi, darsda `content_types` bor, `audios` va `quizzes` qo'shildi |
 | T-07…T-10 | Test | Ilova ichidagi test: start, answer, finish |
 | T-11 | Kurs, to'lov | Tarif tanlash yo'q; eski tarif to'lovi `426` qaytaradi |
-| T-12 | Premium, kurs | 3 ta paket (Fundamental, Preklinik, Klinik), har biri alohida sotiladi; kursda `package` |
+| T-12 | Premium, kurs | Premium fan (modul) bo'yicha sotiladi: narxi bor har bir fan alohida; kursda `subject_id`, `premium_price` |
 | T-14 | Reyting | `by=test` parametri qo'shildi, `me` doim keladi |
-| T-15 | Profil | Paketlar holati, `is_ustoz`, `tests_count`, test bo'yicha guruhlangan tarix |
+| T-15 | Profil | Premium modullar holati, `is_ustoz`, `tests_count`, test bo'yicha guruhlangan tarix |
 | T-17 | — | Kontent qo'shilganda avtomatik push kelmaydi, faqat admin yuboradi |
 | — | Dars, test | Yopiq darsga kirilsa `403` qaytadi |
 
@@ -30,9 +30,10 @@ Yangi endpointlar avtomatik ravishda foydalanuvchining "oxirgi faollik" vaqtini 
 
 - Kontenti yo'q darslar va darssiz modullar **qaytmaydi**. Bo'sh bo'lim ko'rsatmang.
 - Har bir darsda `content_types` bor: shu darsda nima borligi.
-- `has_access` endi `true` bo'ladi, agar foydalanuvchi kursni sotib olgan **yoki** kurs fani tegishli paketda premium faol **yoki** ustoz bo'lsa.
+- `has_access` endi `true` bo'ladi, agar foydalanuvchi kursni sotib olgan **yoki** kurs fanining premiumi faol **yoki** ustoz bo'lsa.
 - `tests` soni endi ilova ichidagi testlar soni (eski PDF testlar hisoblanmaydi).
-- `package`: kursni qaysi premium paket ochadi (`fundamental`, `preclinical`, `clinical` yoki `null`). `has_access: false` bo'lsa tugma: «♛ <paket nomi> Premiumini olish», bosilganda Premium ekrani shu paket tanlangan holda ochiladi.
+- `subject_id` va `premium_price`: kurs qaysi fanga (modulga) tegishli va shu fan premiumining narxi. `has_access: false` va `premium_price > 0` bo'lsa tugma: «♛ <fan nomi> Premiumini olish», bosilganda Premium ekrani shu `subject_id` tanlangan holda ochiladi. `premium_price: 0` bo'lsa fan premiumsiz, premium tugmasini ko'rsatmang.
+- `package` eski maydon, endi ishlatmang.
 
 ```json
 {
@@ -199,15 +200,16 @@ POST /mobile/test/attempt/:aid/finish   → percent, next_lesson_id
   "last_seen_at": "…",
   "tests_count": 12,
   "packages": [
-    { "package": "fundamental", "is_active": true,  "until": "2026-11-29T13:00:00+05:00" },
-    { "package": "preclinical", "is_active": false, "until": null },
-    { "package": "clinical",    "is_active": false, "until": null }
+    { "subject_id": "…", "name": "Fundamental fanlar", "is_active": true,  "until": "2026-11-29T13:00:00+05:00" },
+    { "subject_id": "…", "name": "Preklinik fanlar",   "is_active": false, "until": null },
+    { "subject_id": "…", "name": "Klinik fanlar",      "is_active": false, "until": null }
   ]
 }
 ```
 
+- `packages`: har bir premium fan (modul) holati, `GET /mobile/premium` dagi ro'yxat bilan bir xil tartibda.
 - `is_ustoz: true` bo'lsa, "Ustoz" belgisini ko'rsating.
-- Premium kartochkasi: `is_ustoz: true` bo'lsa «Ustoz — doimiy kirish», tugmasiz. Aks holda `packages` dagi har bir faol paket uchun alohida qator («Premium: <paket> · DD.MM.YYYY gacha» + «Uzaytirish»). Hech biri faol bo'lmasa «Premium yo'q» + «Premium olish».
+- Premium kartochkasi: `is_ustoz: true` bo'lsa «Ustoz — doimiy kirish», tugmasiz. Aks holda `packages` dagi har bir faol modul uchun alohida qator («Premium: <name> · DD.MM.YYYY gacha» + «Uzaytirish»). Hech biri faol bo'lmasa «Premium yo'q» + «Premium olish».
 - `tests_count`: «Test natijalari» bandi yonidagi son (kamida bir marta yakunlangan testlar).
 
 ### Test natijalari tarixi
@@ -237,19 +239,11 @@ Urinishlar **test bo'yicha guruhlangan**: har test bitta qator, eng yangisi yuqo
 
 ## 5. Premium (T-11, T-12)
 
-Alohida 1, 3, 6, 12 oylik tariflar endi ishlatilmaydi. Premium **3 ta paketga** bo'lingan, har biri alohida sotib olinadi:
+Alohida 1, 3, 6, 12 oylik tariflar endi ishlatilmaydi. Premium **fan (modul) bo'yicha** sotiladi: admin fanga premium narxi qo'yadi, shu fan premiumi uning barcha kurslarini ochadi. Hozir bular Fundamental, Preklinik va Klinik fanlar, lekin soni qat'iy emas: admin yangi fan qo'shsa, u ro'yxatda o'zi paydo bo'ladi. Ilovada modullar ro'yxatini qattiq yozmang, faqat API'dan oling.
 
-| `package` | Nomi | Nimani ochadi |
-|-----------|------|---------------|
-| `fundamental` | Fundamental fanlar | Shu paketga biriktirilgan fanlarning barcha kurslari |
-| `preclinical` | Preklinik fanlar | 〃 |
-| `clinical` | Klinik fanlar | 〃 |
+### 5.1 Modullar, narx va holat
 
-Qaysi fan qaysi paketda ekanini admin belgilaydi. `GET /mobile/subject` javobidagi har bir fanda `package` maydoni bor (`null` bo'lsa, fan hech qaysi paketda emas).
-
-### 5.1 Narx va holat
-
-`GET /mobile/premium`
+`GET /mobile/premium` (`Accept-Language` bo'yicha nomlar)
 
 ```json
 {
@@ -257,26 +251,37 @@ Qaysi fan qaysi paketda ekanini admin belgilaydi. `GET /mobile/subject` javobida
   "premium_until": "2026-11-26T13:00:00+05:00",
   "is_ustoz": false,
   "packages": [
-    { "package": "fundamental", "price": 50000, "duration_months": 1, "is_active": true,  "until": "2026-11-26T13:00:00+05:00" },
-    { "package": "preclinical", "price": 60000, "duration_months": 1, "is_active": false, "until": null },
-    { "package": "clinical",    "price": 70000, "duration_months": 1, "is_active": false, "until": null }
+    {
+      "subject_id": "…", "name": "Fundamental fanlar", "image_url": "…",
+      "courses": ["Anatomiya", "Fiziologiya", "Biokimyo"],
+      "price": 50000, "duration_months": 1,
+      "is_active": true, "until": "2026-11-26T13:00:00+05:00"
+    },
+    {
+      "subject_id": "…", "name": "Klinik fanlar", "image_url": "…",
+      "courses": ["Gematologiya", "Pulmonologiya"],
+      "price": 70000, "duration_months": 1,
+      "is_active": false, "until": null
+    }
   ]
 }
 ```
 
-- `price` so'mda. `price: 0` bo'lsa, admin bu paketga hali narx qo'ymagan: sotib olish tugmasini yashiring.
-- `is_premium` kamida bitta paket faol ekanini bildiradi.
-- Paketlarga bo'linishdan oldin umumiy premium sotib olganlarda muddati tugaguncha **uchala paket ham** `is_active: true` bo'ladi.
+- `packages`: Premium ekranidagi kartochkalar. `name` sarlavha, `courses` ostidagi qator («Anatomiya, fiziologiya, biokimyo»), `price` so'mda «Narx / oy».
+- Ro'yxatga faqat narxi qo'yilgan fanlar kiradi. Bo'sh bo'lsa: «Narx hali belgilanmagan», sotib olish tugmasini yashiring.
+- `is_active: true` bo'lsa kartochka «Faol · DD.MM.YYYY gacha» va tanlab bo'lmaydi.
+- `is_premium` kamida bitta modul faol ekanini bildiradi.
+- Modullarga bo'linishdan oldin umumiy premium sotib olganlarda muddati tugaguncha **hamma modul** `is_active: true` bo'ladi.
 
 ### 5.2 Sotib olish
 
 `POST /mobile/premium/order`
 
 ```json
-{ "package": "fundamental", "promocode_id": "…" }
+{ "subject_id": "…", "promocode_id": "…" }
 ```
 
-`package` majburiy, `promocode_id` ixtiyoriy.
+`subject_id` majburiy (5.1 dagi `packages[].subject_id`), `promocode_id` ixtiyoriy.
 
 ```json
 { "message": "order created successfully", "order_id": "…", "url": "https://my.click.uz/services/pay?..." }
@@ -285,23 +290,25 @@ Qaysi fan qaysi paketda ekanini admin belgilaydi. `GET /mobile/subject` javobida
 - `url` ni Click'da oching.
 - To'lov o'tgach, `GET /mobile/premium` ni qayta chaqirib holatni yangilang.
 - Push ham keladi: `payment_success`.
-- Paket faol paytda yana to'lansa, **shu paket** muddati uzaytiriladi (tugash sanasiga +1 oy). Boshqa paketlarga ta'sir qilmaydi.
-- Promokod paket narxiga qo'llanadi. Faqat "barcha kurslar" turidagi promokod premiumga ishlaydi.
+- Modul faol paytda yana to'lansa, **shu modul** muddati uzaytiriladi (tugash sanasiga +1 oy). Boshqa modullarga ta'sir qilmaydi.
+- Promokod modul narxiga qo'llanadi. Faqat "barcha kurslar" turidagi promokod premiumga ishlaydi.
 
-**Promokodni tekshirish:** `POST /mobile/promocode/check`, body'da `type: "premium"` va `package`. Bu holda `course_id` va `tariff_id` kerak emas.
+**Promokodni tekshirish:** `POST /mobile/promocode/check`, body'da `type: "premium"` va `subject_id`. Bu holda `course_id` va `tariff_id` kerak emas.
 
 ```json
-{ "type": "premium", "package": "fundamental", "promocode": "BAHOR10" }
+{ "type": "premium", "subject_id": "…", "promocode": "BAHOR10" }
 ```
 
 Javob avvalgidek: `is_valid`, `total_amount`, `discount_amount` va boshqalar. Promokod tekshiruvdan o'tsa, uning `promocode_id` qiymatini `POST /mobile/premium/order` ga yuboring.
+
+Eski `package` maydoni (`fundamental`, `preclinical`, `clinical`) vaqtincha qabul qilinadi va shu paketga biriktirilgan fanga aylantiriladi. Yangi kodda `subject_id` ishlating.
 
 Xatolar (`400`):
 
 | `message` | Ma'nosi |
 |-----------|---------|
-| `premium price is not configured` | Bu paketga narx qo'yilmagan |
-| `package must be one of: fundamental, preclinical, clinical` | `package` noto'g'ri yoki yuborilmagan |
+| `premium price is not configured` | Bu fan premium emas yoki narxi qo'yilmagan |
+| `subject_id is required` | `subject_id` yuborilmagan yoki noto'g'ri |
 
 ### 5.3 Eski tarif to'lovi (T-11)
 

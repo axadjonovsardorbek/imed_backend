@@ -831,10 +831,15 @@ definitions:
       package:
         description: kursni ochadigan premium paket (T-12)
         type: string
+      premium_price:
+        description: kurs fanining premium narxi, 0 bo'lsa fan premiumsiz
+        type: integer
       price:
         items:
           $ref: '#/definitions/models.CoursePriceOption'
         type: array
+      subject_id:
+        type: string
       teacher_id:
         type: string
       teacher_name:
@@ -963,6 +968,10 @@ definitions:
         type: string
       status:
         type: string
+      subject_id:
+        type: string
+      subject_name:
+        type: string
       tariff_id:
         type: string
       tariff_name:
@@ -978,7 +987,11 @@ definitions:
     properties:
       is_active:
         type: boolean
+      name:
+        type: string
       package:
+        type: string
+      subject_id:
         type: string
       until:
         type: string
@@ -999,20 +1012,33 @@ definitions:
   models.PremiumOrderBody:
     properties:
       package:
+        description: eski usul, subject_id bo'lmasa shu paketdagi fan olinadi
         type: string
       promocode_id:
+        type: string
+      subject_id:
         type: string
     type: object
   models.PremiumPackageInfo:
     properties:
+      courses:
+        items:
+          type: string
+        type: array
       duration_months:
         type: integer
+      image_url:
+        type: string
       is_active:
         type: boolean
+      name:
+        type: string
       package:
         type: string
       price:
         type: integer
+      subject_id:
+        type: string
       until:
         type: string
     type: object
@@ -1030,13 +1056,17 @@ definitions:
       course_id:
         type: string
       package:
+        description: eski usul, subject_id o'rniga
         type: string
       promocode:
+        type: string
+      subject_id:
         type: string
       tariff_id:
         type: string
       type:
-        description: '"premium" bo''lsa course_id/tariff_id kerak emas, package kerak'
+        description: '"premium" bo''lsa course_id/tariff_id kerak emas, subject_id
+          kerak'
         type: string
     type: object
   models.PromoCodeCreateReq:
@@ -1411,6 +1441,12 @@ definitions:
       package:
         description: fundamental, preclinical, clinical yoki bo'sh
         type: string
+      premium_duration_months:
+        description: bo'sh bo'lsa 1 oy
+        type: integer
+      premium_price:
+        description: 0 dan katta bo'lsa fan premium modul
+        type: integer
     type: object
   models.SubjectList:
     properties:
@@ -1444,6 +1480,10 @@ definitions:
         type: integer
       package:
         type: string
+      premium_duration_months:
+        type: integer
+      premium_price:
+        type: integer
       total_courses:
         type: integer
       updated_at:
@@ -1465,6 +1505,10 @@ definitions:
         type: integer
       package:
         type: string
+      premium_duration_months:
+        type: integer
+      premium_price:
+        type: integer
       total_courses:
         type: integer
       updated_at:
@@ -1483,6 +1527,12 @@ definitions:
       package:
         description: fundamental, preclinical, clinical yoki bo'sh
         type: string
+      premium_duration_months:
+        description: 0 dan katta bo'lishi kerak
+        type: integer
+      premium_price:
+        description: Yuborilmasa eski qiymat qoladi.
+        type: integer
     type: object
   models.TariffCreateReq:
     properties:
@@ -2861,6 +2911,14 @@ paths:
       - order
   /mobile/premium:
     get:
+      description: 'packages: every subject whose premium_price > 0, with its courses,
+        price and is_active/until for the user'
+      parameters:
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
       produces:
       - application/json
       responses:
@@ -2874,15 +2932,16 @@ paths:
             type: string
       security:
       - BearerAuth: []
-      summary: Premium price and current user status
+      summary: Premium modules (subjects with premium price) and current user status
       tags:
       - premium
   /mobile/premium/order:
     post:
       consumes:
       - application/json
-      description: 'package: fundamental, preclinical, clinical. Paying again extends
-        the active subscription of that package'
+      description: 'subject_id: premium subject from GET /mobile/premium. Old field
+        package is still accepted. Paying again extends the active subscription of
+        that subject'
       parameters:
       - description: Package and optional promocode
         in: body
@@ -2903,7 +2962,7 @@ paths:
             type: string
       security:
       - BearerAuth: []
-      summary: Buy a premium package via Click
+      summary: Buy premium of one subject (module) via Click
       tags:
       - premium
   /mobile/promocode/check:
@@ -5567,14 +5626,15 @@ paths:
             type: string
       security:
       - BearerAuth: []
-      summary: Get price and duration of every premium package
+      summary: 'Get price and duration of every premium package (deprecated: set premium_price
+        on subject)'
       tags:
       - premium
     put:
       consumes:
       - application/json
-      description: 'package: fundamental, preclinical, clinical. Price 0 disables
-        buying that package'
+      description: 'Deprecated: set premium_price on subject instead. Also writes
+        the price to every subject of this package'
       parameters:
       - description: Premium settings
         in: body

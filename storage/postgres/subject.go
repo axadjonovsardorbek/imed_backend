@@ -29,8 +29,10 @@ func (r *SubjectRepo) Create(req *m.SubjectCreateReq) (*m.ById, error) {
 		name,
 		image_url,
 		order_num,
-		package
-	) VALUES ($1, $2, $3, $4, NULLIF($5, ''))
+		package,
+		premium_price,
+		premium_duration_months
+	) VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7)
 	`
 
 	_, err := r.db.Exec(query,
@@ -39,6 +41,8 @@ func (r *SubjectRepo) Create(req *m.SubjectCreateReq) (*m.ById, error) {
 		req.ImageUrl,
 		req.OrderNum,
 		req.Package,
+		req.PremiumPrice,
+		req.PremiumDurationMonths,
 	)
 
 	if err != nil {
@@ -55,6 +59,8 @@ func (r *SubjectRepo) GetById(req *m.ById) (*m.SubjectRes, error) {
 		image_url,
 		order_num,
 		package,
+		premium_price,
+		premium_duration_months,
 		total_courses,
 		created_at,
 		updated_at
@@ -77,6 +83,8 @@ func (r *SubjectRepo) GetById(req *m.ById) (*m.SubjectRes, error) {
 		&subject.ImageUrl,
 		&subject.OrderNum,
 		&subject.Package,
+		&subject.PremiumPrice,
+		&subject.PremiumDurationMonths,
 		&subject.TotalCourses,
 		&subject.CreatedAt,
 		&subject.UpdatedAt,
@@ -103,6 +111,8 @@ func (r *SubjectRepo) GetAll(req *m.SubjectGetListReq) (*m.PaginationResponse, *
 		image_url,
 		order_num,
 		package,
+		premium_price,
+		premium_duration_months,
 		total_courses,
 		created_at,
 		updated_at
@@ -144,6 +154,8 @@ func (r *SubjectRepo) GetAll(req *m.SubjectGetListReq) (*m.PaginationResponse, *
 			&subject.ImageUrl,
 			&subject.OrderNum,
 			&subject.Package,
+			&subject.PremiumPrice,
+			&subject.PremiumDurationMonths,
 			&subject.TotalCourses,
 			&subject.CreatedAt,
 			&subject.UpdatedAt,
@@ -185,6 +197,15 @@ func (r *SubjectRepo) Update(req *m.SubjectUpdateReq) (*m.Void, error) {
 
 	conditions = append(conditions, " package = NULLIF($"+strconv.Itoa(len(args)+1)+", '')")
 	args = append(args, req.Package)
+
+	if req.PremiumPrice != nil {
+		conditions = append(conditions, " premium_price = $"+strconv.Itoa(len(args)+1))
+		args = append(args, *req.PremiumPrice)
+	}
+	if req.PremiumDurationMonths != nil {
+		conditions = append(conditions, " premium_duration_months = $"+strconv.Itoa(len(args)+1))
+		args = append(args, *req.PremiumDurationMonths)
+	}
 
 	if len(conditions) == 0 {
 		return nil, fmt.Errorf("no fields to update")
@@ -243,6 +264,8 @@ func (r *SubjectRepo) GetByIdMobile(req *m.ByIdMobile) (*m.SubjectMobileRes, err
 		image_url,
 		order_num,
 		package,
+		premium_price,
+		premium_duration_months,
 		total_courses,
 		created_at,
 		updated_at
@@ -263,6 +286,8 @@ func (r *SubjectRepo) GetByIdMobile(req *m.ByIdMobile) (*m.SubjectMobileRes, err
 		&subject.ImageUrl,
 		&subject.OrderNum,
 		&subject.Package,
+		&subject.PremiumPrice,
+		&subject.PremiumDurationMonths,
 		&subject.TotalCourses,
 		&subject.CreatedAt,
 		&subject.UpdatedAt,
@@ -287,6 +312,8 @@ func (r *SubjectRepo) GetAllMobile(req *m.SubjectGetListMobileReq) (*m.Paginatio
 		image_url,
 		order_num,
 		package,
+		premium_price,
+		premium_duration_months,
 		total_courses,
 		created_at,
 		updated_at
@@ -326,6 +353,8 @@ func (r *SubjectRepo) GetAllMobile(req *m.SubjectGetListMobileReq) (*m.Paginatio
 			&subject.ImageUrl,
 			&subject.OrderNum,
 			&subject.Package,
+			&subject.PremiumPrice,
+			&subject.PremiumDurationMonths,
 			&subject.TotalCourses,
 			&subject.CreatedAt,
 			&subject.UpdatedAt,

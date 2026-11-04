@@ -219,7 +219,9 @@ type PremiumI interface {
 	GetSettings(ctx context.Context, pkg string) (*m.PremiumSettings, error)
 	ListSettings(ctx context.Context) ([]m.PremiumSettings, error)
 	UpdateSettings(ctx context.Context, req *m.PremiumSettings) (*m.Void, error)
-	GetStatus(ctx context.Context, userId string) (*m.AccessStatus, error)
+	GetStatus(ctx context.Context, userId, lang string) (*m.AccessStatus, error)
+	ListSubjects(ctx context.Context, userId, lang string) ([]m.PremiumPackageInfo, error)
+	SubjectPrice(ctx context.Context, subjectId, pkg string) (id string, price, months int, err error)
 	CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (*m.OrderCreateRes, error)
 	SetUstoz(ctx context.Context, req *m.UstozReq) (*m.Void, error)
 }

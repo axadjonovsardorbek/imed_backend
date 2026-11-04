@@ -5,6 +5,9 @@ type SubjectCreateReq struct {
 	ImageUrl string `json:"image_url"`
 	OrderNum int    `json:"order_num"`
 	Package  string `json:"package"`
+
+	PremiumPrice          int `json:"premium_price"`
+	PremiumDurationMonths int `json:"premium_duration_months"`
 }
 
 type SubjectCreateBody struct {
@@ -12,17 +15,24 @@ type SubjectCreateBody struct {
 	ImageUrl string            `json:"image_url"`
 	OrderNum int               `json:"order_num"`
 	Package  string            `json:"package"` // fundamental, preclinical, clinical yoki bo'sh
+
+	PremiumPrice          int `json:"premium_price"`           // 0 dan katta bo'lsa fan premium modul
+	PremiumDurationMonths int `json:"premium_duration_months"` // bo'sh bo'lsa 1 oy
 }
 
 type SubjectRes struct {
-	Id           *string           `json:"id"`
-	Name         map[string]string `json:"name"`
-	ImageUrl     *string           `json:"image_url"`
-	OrderNum     *int              `json:"order_num"`
-	Package      *string           `json:"package"`
-	TotalCourses *int              `json:"total_courses"`
-	CreatedAt    *string           `json:"created_at"`
-	UpdatedAt    *string           `json:"updated_at"`
+	Id       *string           `json:"id"`
+	Name     map[string]string `json:"name"`
+	ImageUrl *string           `json:"image_url"`
+	OrderNum *int              `json:"order_num"`
+	Package  *string           `json:"package"`
+
+	PremiumPrice          *int `json:"premium_price"`
+	PremiumDurationMonths *int `json:"premium_duration_months"`
+
+	TotalCourses *int    `json:"total_courses"`
+	CreatedAt    *string `json:"created_at"`
+	UpdatedAt    *string `json:"updated_at"`
 }
 
 type SubjectList struct {
@@ -40,6 +50,10 @@ type SubjectUpdateBody struct {
 	ImageUrl string            `json:"image_url"`
 	OrderNum int               `json:"order_num"`
 	Package  string            `json:"package"` // fundamental, preclinical, clinical yoki bo'sh
+
+	// Yuborilmasa eski qiymat qoladi.
+	PremiumPrice          *int `json:"premium_price"`           // 0 dan katta bo'lsa fan premium modul
+	PremiumDurationMonths *int `json:"premium_duration_months"` // 0 dan katta bo'lishi kerak
 }
 
 type SubjectUpdateReq struct {
@@ -48,14 +62,21 @@ type SubjectUpdateReq struct {
 	ImageUrl string `json:"image_url"`
 	OrderNum int    `json:"order_num"`
 	Package  string `json:"package"`
+
+	PremiumPrice          *int `json:"premium_price"`
+	PremiumDurationMonths *int `json:"premium_duration_months"`
 }
 
 type SubjectMobileRes struct {
-	Id           *string `json:"id"`
-	Name         *string `json:"name"`
-	ImageUrl     *string `json:"image_url"`
-	OrderNum     *int    `json:"order_num"`
-	Package      *string `json:"package"`
+	Id       *string `json:"id"`
+	Name     *string `json:"name"`
+	ImageUrl *string `json:"image_url"`
+	OrderNum *int    `json:"order_num"`
+	Package  *string `json:"package"`
+
+	PremiumPrice          *int `json:"premium_price"`
+	PremiumDurationMonths *int `json:"premium_duration_months"`
+
 	TotalCourses *int    `json:"total_courses"`
 	CreatedAt    *string `json:"created_at"`
 	UpdatedAt    *string `json:"updated_at"`

@@ -50,6 +50,15 @@ func (h *Handler) CreateSubject(c *gin.Context) {
 		c.JSON(400, gin.H{"message": "package must be one of: fundamental, preclinical, clinical"})
 		return
 	}
+	req.PremiumPrice = body.PremiumPrice
+	req.PremiumDurationMonths = body.PremiumDurationMonths
+	if req.PremiumDurationMonths == 0 {
+		req.PremiumDurationMonths = 1
+	}
+	if req.PremiumPrice < 0 || req.PremiumDurationMonths < 0 {
+		c.JSON(400, gin.H{"message": "premium_price and premium_duration_months must not be negative"})
+		return
+	}
 
 	slog.Info("Create subject", "Subject", req)
 	res, err := h.Clients.Subject.Create(context.Background(), &req)
@@ -180,6 +189,12 @@ func (h *Handler) UpdateSubject(c *gin.Context) {
 	req.Package = body.Package
 	if req.Package != "" && !m.IsPremiumPackage(req.Package) {
 		c.JSON(400, gin.H{"message": "package must be one of: fundamental, preclinical, clinical"})
+		return
+	}
+	req.PremiumPrice = body.PremiumPrice
+	req.PremiumDurationMonths = body.PremiumDurationMonths
+	if (req.PremiumPrice != nil && *req.PremiumPrice < 0) || (req.PremiumDurationMonths != nil && *req.PremiumDurationMonths <= 0) {
+		c.JSON(400, gin.H{"message": "premium_price must not be negative, premium_duration_months must be greater than 0"})
 		return
 	}
 

@@ -33,35 +33,29 @@ func (s *PremiumService) UpdateSettings(ctx context.Context, req *m.PremiumSetti
 	return s.storage.PremiumS.UpdateSettings(ctx, req)
 }
 
-func (s *PremiumService) GetInfo(ctx context.Context, userId string) (*m.PremiumInfoRes, error) {
-	settings, err := s.storage.PremiumS.ListSettings(ctx)
+func (s *PremiumService) GetInfo(ctx context.Context, userId, lang string) (*m.PremiumInfoRes, error) {
+	status, err := s.storage.PremiumS.GetStatus(ctx, userId, lang)
 	if err != nil {
 		return nil, err
 	}
-	status, err := s.storage.PremiumS.GetStatus(ctx, userId)
+	packages, err := s.storage.PremiumS.ListSubjects(ctx, userId, lang)
 	if err != nil {
 		return nil, err
 	}
-
-	res := &m.PremiumInfoRes{IsPremium: status.IsPremium, PremiumUntil: status.PremiumUntil, IsUstoz: status.IsUstoz}
-	for i, st := range settings {
-		info := m.PremiumPackageInfo{Package: st.Package, Price: st.Price, DurationMonths: st.DurationMonths}
-		// ListSettings va GetStatus paketlarni bir xil tartibda qaytaradi.
-		if i < len(status.Packages) {
-			info.IsActive = status.Packages[i].IsActive
-			info.Until = status.Packages[i].Until
-		}
-		res.Packages = append(res.Packages, info)
-	}
-	return res, nil
+	return &m.PremiumInfoRes{
+		IsPremium:    status.IsPremium,
+		PremiumUntil: status.PremiumUntil,
+		IsUstoz:      status.IsUstoz,
+		Packages:     packages,
+	}, nil
 }
 
 func (s *PremiumService) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (*m.OrderCreateRes, error) {
 	if req.PromoCodeId == "string" {
 		req.PromoCodeId = ""
 	}
-	if !m.IsPremiumPackage(req.Package) {
-		return nil, st.ErrInvalidPackage
+	if req.SubjectId == "" && req.Package == "" {
+		return nil, st.ErrInvalidSubject
 	}
 	res, err := s.storage.PremiumS.CreateOrder(ctx, req)
 	if err != nil {

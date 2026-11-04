@@ -17,6 +17,7 @@ import (
 var (
 	ErrPremiumNotConfigured = errors.New("premium price is not configured")
 	ErrInvalidPackage       = errors.New("package must be one of: fundamental, preclinical, clinical")
+	ErrInvalidSubject       = errors.New("subject_id is required")
 )
 
 type PremiumRepo struct {
@@ -80,84 +81,155 @@ func (r *PremiumRepo) UpdateSettings(ctx context.Context, req *m.PremiumSettings
 	if err != nil {
 		return nil, fmt.Errorf("error while updating premium settings: %w", err)
 	}
+	// Eski admin sahifasi uchun: paket narxi shu paketdagi fanlarga ham yoziladi.
+	_, err = r.db.ExecContext(ctx, `
+	UPDATE subjects SET premium_price = $2, premium_duration_months = $3, updated_at = now()
+	WHERE package = $1 AND deleted_at = 0
+	`, req.Package, req.Price, req.DurationMonths)
+	if err != nil {
+		return nil, fmt.Errorf("error while updating subjects premium price: %w", err)
+	}
 	return &m.Void{}, nil
 }
 
-// GetStatus har paket bo'yicha faol obuna tugash vaqtini qaytaradi.
-// Eski umumiy ('all') obuna uchala paketni ham qoplaydi.
-func (r *PremiumRepo) GetStatus(ctx context.Context, userId string) (*m.AccessStatus, error) {
-	res := m.AccessStatus{}
-	err := r.db.QueryRowContext(ctx, `SELECT is_ustoz FROM users WHERE id = $1 AND deleted_at = 0`, userId).Scan(&res.IsUstoz)
+// premiumSubjectsSQL $1 — foydalanuvchi, $2 — til. Premium fanlar (narxi 0 dan katta yoki
+// foydalanuvchida shu fan bo'yicha faol obuna bor) va har biri qachongacha ochiqligi.
+// Eski umumiy ('all') va paketli obunalar ham hisobga olinadi.
+const premiumSubjectsSQL = `
+SELECT
+	sb.id::text,
+	sb.name->>$2,
+	sb.image_url,
+	sb.package,
+	COALESCE((
+		SELECT jsonb_agg(c.name->>$2 ORDER BY c.created_at)
+		FROM courses c WHERE c.subject_id = sb.id AND c.deleted_at = 0
+	), '[]'::jsonb),
+	sb.premium_price,
+	sb.premium_duration_months,
+	(
+		SELECT MAX(us.ended_at) FROM user_subscriptions us
+		WHERE us.user_id = $1 AND us.ended_at > now()
+		  AND (us.subject_id = sb.id OR (us.subject_id IS NULL AND us.package IN ('all', sb.package)))
+	)
+FROM subjects sb
+WHERE sb.deleted_at = 0
+  AND (
+	sb.premium_price > 0
+	OR EXISTS (SELECT 1 FROM user_subscriptions us WHERE us.user_id = $1 AND us.subject_id = sb.id AND us.ended_at > now())
+  )
+ORDER BY sb.order_num
+`
+
+func (r *PremiumRepo) ListSubjects(ctx context.Context, userId, lang string) ([]m.PremiumPackageInfo, error) {
+	rows, err := r.db.QueryContext(ctx, premiumSubjectsSQL, userId, lang)
+	if err != nil {
+		return nil, fmt.Errorf("error while getting premium subjects: %w", err)
+	}
+	defer rows.Close()
+
+	res := []m.PremiumPackageInfo{}
+	for rows.Next() {
+		var (
+			info       m.PremiumPackageInfo
+			coursesRaw []byte
+			until      sql.NullTime
+		)
+		if err := rows.Scan(&info.SubjectId, &info.Name, &info.ImageUrl, &info.Package, &coursesRaw,
+			&info.Price, &info.DurationMonths, &until); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(coursesRaw, &info.Courses); err != nil {
+			return nil, err
+		}
+		if until.Valid {
+			info.IsActive = true
+			v := until.Time.Format(time.RFC3339)
+			info.Until = &v
+		}
+		res = append(res, info)
+	}
+	return res, rows.Err()
+}
+
+// GetStatus har premium fan bo'yicha faol obuna tugash vaqtini qaytaradi.
+// is_premium istalgan faol obuna bo'yicha (premium fan qolmagan bo'lsa ham eski umumiy obuna sanaladi).
+func (r *PremiumRepo) GetStatus(ctx context.Context, userId, lang string) (*m.AccessStatus, error) {
+	res := m.AccessStatus{Packages: []m.PackageStatus{}}
+	var latest sql.NullTime
+	err := r.db.QueryRowContext(ctx, `
+	SELECT
+		u.is_ustoz,
+		(SELECT MAX(us.ended_at) FROM user_subscriptions us WHERE us.user_id = u.id AND us.ended_at > now())
+	FROM users u WHERE u.id = $1 AND u.deleted_at = 0
+	`, userId).Scan(&res.IsUstoz, &latest)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("user not found with id: %s", userId)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("error while getting premium status: %w", err)
 	}
+	if latest.Valid {
+		res.IsPremium = true
+		v := latest.Time.Format(time.RFC3339)
+		res.PremiumUntil = &v
+	}
 
-	rows, err := r.db.QueryContext(ctx, `
-	SELECT package, MAX(ended_at)
-	FROM user_subscriptions
-	WHERE user_id = $1 AND ended_at > now()
-	GROUP BY package
-	`, userId)
+	subjects, err := r.ListSubjects(ctx, userId, lang)
 	if err != nil {
-		return nil, fmt.Errorf("error while getting premium status: %w", err)
-	}
-	defer rows.Close()
-
-	until := map[string]time.Time{}
-	for rows.Next() {
-		var (
-			pkg string
-			t   time.Time
-		)
-		if err := rows.Scan(&pkg, &t); err != nil {
-			return nil, err
-		}
-		until[pkg] = t
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-
-	var latest time.Time
-	for _, pkg := range m.PremiumPackages {
-		t := until[pkg]
-		if all := until[m.PackageAll]; all.After(t) {
-			t = all
-		}
-		ps := m.PackageStatus{Package: pkg}
-		if !t.IsZero() {
-			ps.IsActive = true
-			v := t.Format(time.RFC3339)
-			ps.Until = &v
-			if t.After(latest) {
-				latest = t
-			}
-		}
-		res.Packages = append(res.Packages, ps)
-	}
-	if !latest.IsZero() {
-		res.IsPremium = true
-		v := latest.Format(time.RFC3339)
-		res.PremiumUntil = &v
+	for _, s := range subjects {
+		res.Packages = append(res.Packages, m.PackageStatus{
+			SubjectId: s.SubjectId, Name: s.Name, Package: s.Package, IsActive: s.IsActive, Until: s.Until,
+		})
 	}
 	return &res, nil
 }
 
-// CreateOrder tanlangan premium paket uchun Click buyurtma yaratadi (T-12).
+// SubjectPrice premium fan narxi va muddati. subjectId bo'sh bo'lsa eski paket nomi bo'yicha
+// shu paketdagi birinchi premium fan olinadi.
+func (r *PremiumRepo) SubjectPrice(ctx context.Context, subjectId, pkg string) (id string, price, months int, err error) {
+	if subjectId == "" {
+		if !m.IsPremiumPackage(pkg) {
+			return "", 0, 0, ErrInvalidSubject
+		}
+		err = r.db.QueryRowContext(ctx, `
+		SELECT id::text, premium_price, premium_duration_months FROM subjects
+		WHERE package = $1 AND deleted_at = 0 AND premium_price > 0
+		ORDER BY order_num LIMIT 1
+		`, pkg).Scan(&id, &price, &months)
+	} else {
+		if _, perr := uuid.Parse(subjectId); perr != nil {
+			return "", 0, 0, ErrInvalidSubject
+		}
+		err = r.db.QueryRowContext(ctx, `
+		SELECT id::text, premium_price, premium_duration_months FROM subjects WHERE id = $1 AND deleted_at = 0
+		`, subjectId).Scan(&id, &price, &months)
+	}
+	if err == sql.ErrNoRows {
+		return "", 0, 0, ErrPremiumNotConfigured
+	}
+	if err != nil {
+		return "", 0, 0, fmt.Errorf("error while getting subject premium price: %w", err)
+	}
+	if price <= 0 {
+		return "", 0, 0, ErrPremiumNotConfigured
+	}
+	if months <= 0 {
+		months = 1
+	}
+	return id, price, months, nil
+}
+
+// CreateOrder tanlangan premium fan uchun Click buyurtma yaratadi (T-12).
 func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (res *m.OrderCreateRes, err error) {
 	cfg := config.Load()
 
-	settings, err := r.GetSettings(ctx, req.Package)
+	subjectId, price, months, err := r.SubjectPrice(ctx, req.SubjectId, req.Package)
 	if err != nil {
 		return nil, err
 	}
-	if settings.Price <= 0 {
-		return nil, ErrPremiumNotConfigured
-	}
-
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -184,14 +256,14 @@ func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (
 	FROM orders
 	WHERE user_id = $1
 	  AND type = 'premium'
-	  AND package = $4
+	  AND subject_id = $4
 	  AND COALESCE(promo_id::text, '') = $2
 	  AND course_amount = $3
 	  AND status IN ('NEW', 'EXPIRED')
 	  AND created_at >= now() - interval '1 days'
 	ORDER BY created_at DESC
 	LIMIT 1
-	`, req.UserId, req.PromoCodeId, settings.Price, req.Package).Scan(&existingId, &existingAmount)
+	`, req.UserId, req.PromoCodeId, price, subjectId).Scan(&existingId, &existingAmount)
 	if existingId != "" && existingAmount > 0 {
 		return &m.OrderCreateRes{Id: existingId, Url: payURL(existingId, existingAmount)}, nil
 	}
@@ -199,15 +271,15 @@ func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (
 	var (
 		promoID  *string
 		discount float64
-		price    = float64(settings.Price)
+		amount   = float64(price)
 	)
 	if req.PromoCodeId != "" {
-		promoID, discount, err = applyPromo(tx, req.PromoCodeId, req.UserId, "", price)
+		promoID, discount, err = applyPromo(tx, req.PromoCodeId, req.UserId, "", amount)
 		if err != nil {
 			return nil, err
 		}
 	}
-	total := price - discount
+	total := amount - discount
 	if total <= 0 {
 		return nil, fmt.Errorf("order amount must be greater than 0")
 	}
@@ -215,9 +287,9 @@ func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (
 	id := uuid.NewString()
 	_, err = tx.ExecContext(ctx, `
 	INSERT INTO orders (
-		id, user_id, type, package, duration, amount, promo_id, discount_amount, course_amount, meta
-	) VALUES ($1, $2, 'premium', $8, $3, $4, $5, $6, $7, '{"created_from": "api"}'::jsonb)
-	`, id, req.UserId, settings.DurationMonths, total, promoID, discount, price, req.Package)
+		id, user_id, type, subject_id, package, duration, amount, promo_id, discount_amount, course_amount, meta
+	) VALUES ($1, $2, 'premium', $8, (SELECT package FROM subjects WHERE id = $8::uuid), $3, $4, $5, $6, $7, '{"created_from": "api"}'::jsonb)
+	`, id, req.UserId, months, total, promoID, discount, amount, subjectId)
 	if err != nil {
 		return nil, fmt.Errorf("error while creating premium order: %w", err)
 	}
@@ -227,7 +299,7 @@ func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (
 		INSERT INTO promo_redemptions (
 			promo_id, user_id, order_id, order_amount, discount_amount, course_amount, is_active
 		) VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, TRUE)
-		`, *promoID, req.UserId, id, total, discount, price)
+		`, *promoID, req.UserId, id, total, discount, amount)
 		if err != nil {
 			return nil, fmt.Errorf("error while creating promo redemption: %w", err)
 		}

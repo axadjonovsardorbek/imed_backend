@@ -1311,13 +1311,23 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "packages: every subject whose premium_price \u003e 0, with its courses, price and is_active/until for the user",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "premium"
                 ],
-                "summary": "Premium price and current user status",
+                "summary": "Premium modules (subjects with premium price) and current user status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1341,7 +1351,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "package: fundamental, preclinical, clinical. Paying again extends the active subscription of that package",
+                "description": "subject_id: premium subject from GET /mobile/premium. Old field package is still accepted. Paying again extends the active subscription of that subject",
                 "consumes": [
                     "application/json"
                 ],
@@ -1351,7 +1361,7 @@ const docTemplate = `{
                 "tags": [
                     "premium"
                 ],
-                "summary": "Buy a premium package via Click",
+                "summary": "Buy premium of one subject (module) via Click",
                 "parameters": [
                     {
                         "description": "Package and optional promocode",
@@ -5552,7 +5562,7 @@ const docTemplate = `{
                 "tags": [
                     "premium"
                 ],
-                "summary": "Get price and duration of every premium package",
+                "summary": "Get price and duration of every premium package (deprecated: set premium_price on subject)",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -5577,7 +5587,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "package: fundamental, preclinical, clinical. Price 0 disables buying that package",
+                "description": "Deprecated: set premium_price on subject instead. Also writes the price to every subject of this package",
                 "consumes": [
                     "application/json"
                 ],
@@ -9071,11 +9081,18 @@ const docTemplate = `{
                     "description": "kursni ochadigan premium paket (T-12)",
                     "type": "string"
                 },
+                "premium_price": {
+                    "description": "kurs fanining premium narxi, 0 bo'lsa fan premiumsiz",
+                    "type": "integer"
+                },
                 "price": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/models.CoursePriceOption"
                     }
+                },
+                "subject_id": {
+                    "type": "string"
                 },
                 "teacher_id": {
                     "type": "string"
@@ -9273,6 +9290,12 @@ const docTemplate = `{
                 "status": {
                     "type": "string"
                 },
+                "subject_id": {
+                    "type": "string"
+                },
+                "subject_name": {
+                    "type": "string"
+                },
                 "tariff_id": {
                     "type": "string"
                 },
@@ -9296,7 +9319,13 @@ const docTemplate = `{
                 "is_active": {
                     "type": "boolean"
                 },
+                "name": {
+                    "type": "string"
+                },
                 "package": {
+                    "type": "string"
+                },
+                "subject_id": {
                     "type": "string"
                 },
                 "until": {
@@ -9328,9 +9357,13 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "package": {
+                    "description": "eski usul, subject_id bo'lmasa shu paketdagi fan olinadi",
                     "type": "string"
                 },
                 "promocode_id": {
+                    "type": "string"
+                },
+                "subject_id": {
                     "type": "string"
                 }
             }
@@ -9338,17 +9371,32 @@ const docTemplate = `{
         "models.PremiumPackageInfo": {
             "type": "object",
             "properties": {
+                "courses": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "duration_months": {
                     "type": "integer"
                 },
+                "image_url": {
+                    "type": "string"
+                },
                 "is_active": {
                     "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
                 },
                 "package": {
                     "type": "string"
                 },
                 "price": {
                     "type": "integer"
+                },
+                "subject_id": {
+                    "type": "string"
                 },
                 "until": {
                     "type": "string"
@@ -9376,16 +9424,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "package": {
+                    "description": "eski usul, subject_id o'rniga",
                     "type": "string"
                 },
                 "promocode": {
+                    "type": "string"
+                },
+                "subject_id": {
                     "type": "string"
                 },
                 "tariff_id": {
                     "type": "string"
                 },
                 "type": {
-                    "description": "\"premium\" bo'lsa course_id/tariff_id kerak emas, package kerak",
+                    "description": "\"premium\" bo'lsa course_id/tariff_id kerak emas, subject_id kerak",
                     "type": "string"
                 }
             }
@@ -9947,6 +9999,14 @@ const docTemplate = `{
                 "package": {
                     "description": "fundamental, preclinical, clinical yoki bo'sh",
                     "type": "string"
+                },
+                "premium_duration_months": {
+                    "description": "bo'sh bo'lsa 1 oy",
+                    "type": "integer"
+                },
+                "premium_price": {
+                    "description": "0 dan katta bo'lsa fan premium modul",
+                    "type": "integer"
                 }
             }
         },
@@ -9999,6 +10059,12 @@ const docTemplate = `{
                 "package": {
                     "type": "string"
                 },
+                "premium_duration_months": {
+                    "type": "integer"
+                },
+                "premium_price": {
+                    "type": "integer"
+                },
                 "total_courses": {
                     "type": "integer"
                 },
@@ -10031,6 +10097,12 @@ const docTemplate = `{
                 "package": {
                     "type": "string"
                 },
+                "premium_duration_months": {
+                    "type": "integer"
+                },
+                "premium_price": {
+                    "type": "integer"
+                },
                 "total_courses": {
                     "type": "integer"
                 },
@@ -10057,6 +10129,14 @@ const docTemplate = `{
                 "package": {
                     "description": "fundamental, preclinical, clinical yoki bo'sh",
                     "type": "string"
+                },
+                "premium_duration_months": {
+                    "description": "0 dan katta bo'lishi kerak",
+                    "type": "integer"
+                },
+                "premium_price": {
+                    "description": "Yuborilmasa eski qiymat qoladi.",
+                    "type": "integer"
                 }
             }
         },

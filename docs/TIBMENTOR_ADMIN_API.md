@@ -13,7 +13,7 @@ Bu hujjat TibMentor yangilanishida (TZ T-01…T-17) admin panelga qo'shilishi ke
 | T-07, T-08 | Darslar → Testlar | Test yaratish, savol/variant qo'shish, Excel'dan import |
 | T-06 | Manbalar (sources) | `audio` turi qo'shildi |
 | T-11 | Tariflar | Bo'limni menyudan olib tashlash, yozuvlar arxivda qoladi |
-| T-12 | Fanlar, Premium sozlamalari, Buyurtmalar | Fanni paketga biriktirish, har paket narxi, buyurtmada paket nomi |
+| T-12 | Fanlar, Buyurtmalar, Foydalanuvchi | Premium narxi fanning o'zida, buyurtmada fan nomi, foydalanuvchida modullar holati |
 | T-16 | Foydalanuvchilar | "Ustoz" unvonini berish/olish |
 | T-17 | Xabarnomalar | Avtomatik push o'chirildi, xabarni admin o'zi yuboradi |
 
@@ -43,7 +43,7 @@ Jadvalga qo'shiladigan ustunlar:
 |-------|--------|------|
 | Birinchi kirish | `first_login_at` | Eski foydalanuvchilarda ro'yxatdan o'tgan vaqt yozilgan |
 | Oxirgi faollik | `last_seen_at` | Taxminan 5 daqiqa aniqlikda yangilanadi. Yangilanishdan keyin hali kirmaganlarda `null` |
-| Premium | `is_premium`, `premium_until` | |
+| Premium | `is_premium`, `premium_until` | Bitta foydalanuvchi (`GET /web/user/:id`) da `packages` ham bor: har bir premium fan bo'yicha `subject_id`, `name`, `is_active`, `until` |
 | Ustoz | `is_ustoz` | Belgi yoki tugma |
 
 ### "Ustoz" unvoni (T-16)
@@ -164,62 +164,41 @@ Fayl formati: **birinchi qator sarlavha**, keyingi har bir qator bitta savol.
 
 Mobil ilova faqat kontenti bor bo'limlarni ko'rsatadi: darsda kontent yo'q bo'lsa, u ilovada umuman chiqmaydi.
 
-## 4. Premium paketlari (T-11, T-12)
+## 4. Premium (T-11, T-12)
 
-Premium 3 ta paketga bo'lingan, har biri alohida sotiladi:
+Premium **fan (modul) bo'yicha** sotiladi. Alohida "paket" sozlamasi yo'q: fanga premium narxi qo'yilsa, u premium modulga aylanadi va mobil ilovaning Premium ekranida kartochka bo'lib chiqadi. Shu fan premiumini olgan foydalanuvchiga fandagi **barcha kurslar** ochiladi.
 
-| `package` | Nomi |
-|-----------|------|
-| `fundamental` | Fundamental fanlar |
-| `preclinical` | Preklinik fanlar |
-| `clinical` | Klinik fanlar |
+Modullar soni cheklanmagan. Yangi modul kerak bo'lsa, fan yarating va narx qo'ying.
 
-### 4.1 Fanni paketga biriktirish
+### 4.1 Fanga premium narxi qo'yish
 
-`POST /web/subject` va `PUT /web/subject/:id/update` body'siga `package` maydoni qo'shildi:
+`POST /web/subject` va `PUT /web/subject/:id/update` body'siga ikki maydon qo'shildi:
 
 ```json
-{ "name": {"uz": "Anatomiya"}, "image_url": "…", "order_num": 1, "package": "fundamental" }
+{
+  "name": {"uz": "Fundamental fanlar"}, "image_url": "…", "order_num": 1,
+  "premium_price": 50000,
+  "premium_duration_months": 1
+}
 ```
 
-- Paket bo'yicha premium sotib olgan foydalanuvchiga shu fandagi **barcha kurslar** ochiladi.
-- Bo'sh (`""`) yuborilsa, fan hech qaysi paketga kirmaydi: uning kurslarini faqat alohida sotib olish yoki ustoz orqali ochish mumkin.
-- Tahrirlashda `package` har doim yuboriladi: yubormaslik fanni paketdan chiqaradi.
-- `GET /web/subject` va `GET /web/subject/:id` javobida ham `package` bor. Fanlar jadvaliga ustun sifatida qo'shing.
-
-### 4.2 Narx va muddat
-
-| Amal | So'rov |
-|------|--------|
-| Ko'rish | `GET /web/premium/settings` |
-| O'zgartirish | `PUT /web/premium/settings` |
-
-`GET` uchala paketni qaytaradi:
-
-```json
-[
-  { "package": "fundamental", "price": 50000, "duration_months": 1 },
-  { "package": "preclinical", "price": 60000, "duration_months": 1 },
-  { "package": "clinical",    "price": 70000, "duration_months": 1 }
-]
-```
-
-`PUT` bitta paketni o'zgartiradi:
-
-```json
-{ "package": "fundamental", "price": 50000, "duration_months": 1 }
-```
-
-- `price` so'mda. **0 bo'lsa, shu paketni sotib olib bo'lmaydi.** Ishga tushirishdan oldin uchala paketga narx qo'yilishi shart.
-- `duration_months`: bitta to'lov necha oy beradi (standart 1).
+- `premium_price` so'mda, bir to'lov uchun. **0 bo'lsa, fan premiumsiz**: Premium ekranida chiqmaydi, kurslarini faqat alohida sotib olish yoki ustoz orqali ochish mumkin.
+- `premium_duration_months`: bitta to'lov necha oy beradi. TZ bo'yicha 1, yuborilmasa 1.
+- Tahrirlashda bu maydonlar yuborilmasa, eski qiymat saqlanadi.
 - Narx o'zgarsa, yangi buyurtmalarga ta'sir qiladi. Allaqachon to'langanlar o'zgarmaydi.
-- Paketlarga bo'linishdan oldin umumiy premium sotib olganlar muddati tugaguncha barcha kurslardan foydalanadi.
+- `GET /web/subject` va `GET /web/subject/:id` javobida ham `premium_price`, `premium_duration_months` bor. Fanlar jadvaliga «Premium narxi» ustunini qo'shing.
+- Kurs qaysi modulga kirishi kursning fani (`subject_id`) bilan aniqlanadi. Kursni boshqa modulga o'tkazish uchun uning fanini almashtiring.
+- Modullarga bo'linishdan oldin umumiy premium sotib olganlar muddati tugaguncha barcha kurslardan foydalanadi.
+
+### 4.2 Eski paket sozlamalari (o'chiriladi)
+
+`package` maydoni (fanda), `GET /web/premium/settings` va `PUT /web/premium/settings` vaqtincha ishlaydi: `PUT` narxni shu paketga biriktirilgan fanlarga ham yozadi. Admin panelda bularni ishlatmang, Premium sahifasini olib tashlab, narxni fan formasiga ko'chiring. Keyingi bosqichda ular o'chiriladi.
 
 ### Buyurtmalar
 
 `GET /web/order` va `GET /web/order/:id` javobida yangi maydon bor: `order_type` (`course` yoki `premium`).
 
-- Premium buyurtmada `course_id`, `course_name`, `tariff_id`, `tariff_name` **`null`** bo'ladi, o'rniga `package` keladi. Jadvalda "Premium: <paket nomi>" deb ko'rsating.
+- Premium buyurtmada `course_id`, `course_name`, `tariff_id`, `tariff_name` **`null`** bo'ladi, o'rniga `subject_id` va `subject_name` keladi. Jadvalda "Premium: <subject_name>" deb ko'rsating. Ikkalasi ham `null` bo'lsa, bu modullardan oldingi umumiy premium: "Premium".
 - Promokod premium uchun ham ishlaydi, lekin faqat "barcha kurslar" (`type: all`) turidagisi. Muayyan kurslarga bog'langan promokod premiumga qo'llanmaydi.
 
 ### Tariflar (T-11)

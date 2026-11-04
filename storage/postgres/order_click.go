@@ -189,21 +189,26 @@ func (r *OrderRepo) ApplyComplete(p *m.ApplyCompleteParams) (*m.CompleteResult, 
 	}
 
 	if orderType == m.OrderTypePremium {
-		// Premium: shu paketdagi amaldagi obuna tugagan joydan davom ettiriladi (T-12).
-		// Paketsiz eski buyurtma 'all' bo'lib yoziladi.
+		// Premium: shu fandagi amaldagi obuna tugagan joydan davom ettiriladi (T-12).
+		// Fansiz eski buyurtma o'z paketi (yoki 'all') bo'yicha yoziladi.
 		_, err = tx.ExecContext(ctx, `
-		INSERT INTO user_subscriptions (user_id, order_id, package, started_at, ended_at)
+		INSERT INTO user_subscriptions (user_id, order_id, package, subject_id, started_at, ended_at)
 		SELECT
 			o.user_id,
 			o.id,
-			COALESCE(o.package, 'all'),
+			CASE WHEN o.subject_id IS NULL THEN COALESCE(o.package, 'all') ELSE 'all' END,
+			o.subject_id,
 			st.started_at,
 			st.started_at + (o.duration || ' months')::interval
 		FROM orders o
 		CROSS JOIN LATERAL (
 			SELECT GREATEST(now(), COALESCE(MAX(s.ended_at), now())) AS started_at
 			FROM user_subscriptions s
-			WHERE s.user_id = o.user_id AND s.package = COALESCE(o.package, 'all')
+			WHERE s.user_id = o.user_id
+			  AND CASE
+				WHEN o.subject_id IS NOT NULL THEN s.subject_id = o.subject_id
+				ELSE s.subject_id IS NULL AND s.package = COALESCE(o.package, 'all')
+			  END
 		) st
 		WHERE o.id = $1::uuid
 		ON CONFLICT (order_id) DO NOTHING

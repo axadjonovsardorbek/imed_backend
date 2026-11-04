@@ -13,7 +13,7 @@ import (
 )
 
 // GetPremiumSettings godoc
-// @Summary Get price and duration of every premium package
+// @Summary Get price and duration of every premium package (deprecated: set premium_price on subject)
 // @Tags premium
 // @Produce json
 // @Success 200 {array} models.PremiumSettings
@@ -32,7 +32,7 @@ func (h *Handler) GetPremiumSettings(c *gin.Context) {
 
 // UpdatePremiumSettings godoc
 // @Summary Update price and duration of one premium package
-// @Description package: fundamental, preclinical, clinical. Price 0 disables buying that package
+// @Description Deprecated: set premium_price on subject instead. Also writes the price to every subject of this package
 // @Tags premium
 // @Accept json
 // @Produce json
@@ -81,9 +81,11 @@ func (h *Handler) SetUserUstoz(c *gin.Context) {
 }
 
 // GetPremiumInfo godoc
-// @Summary Premium price and current user status
+// @Summary Premium modules (subjects with premium price) and current user status
+// @Description packages: every subject whose premium_price > 0, with its courses, price and is_active/until for the user
 // @Tags premium
 // @Produce json
+// @Param Accept-Language header string false "Language (uz|ru|en)" default(uz)
 // @Success 200 {object} models.PremiumInfoRes
 // @Failure 400 {object} string
 // @Security BearerAuth
@@ -93,7 +95,7 @@ func (h *Handler) GetPremiumInfo(c *gin.Context) {
 	if userId == "" {
 		return
 	}
-	res, err := h.Clients.Premium.GetInfo(context.Background(), userId)
+	res, err := h.Clients.Premium.GetInfo(context.Background(), userId, getLanguage(c))
 	if err != nil {
 		c.JSON(400, gin.H{"message": err.Error()})
 		smssender(c, err, http.StatusBadRequest)
@@ -103,8 +105,8 @@ func (h *Handler) GetPremiumInfo(c *gin.Context) {
 }
 
 // CreatePremiumOrder godoc
-// @Summary Buy a premium package via Click
-// @Description package: fundamental, preclinical, clinical. Paying again extends the active subscription of that package
+// @Summary Buy premium of one subject (module) via Click
+// @Description subject_id: premium subject from GET /mobile/premium. Old field package is still accepted. Paying again extends the active subscription of that subject
 // @Tags premium
 // @Accept json
 // @Produce json
@@ -124,10 +126,10 @@ func (h *Handler) CreatePremiumOrder(c *gin.Context) {
 		return
 	}
 
-	res, err := h.Clients.Premium.CreateOrder(context.Background(), &m.PremiumOrderReq{UserId: userId, Package: body.Package, PromoCodeId: body.PromoCodeId})
+	res, err := h.Clients.Premium.CreateOrder(context.Background(), &m.PremiumOrderReq{UserId: userId, SubjectId: body.SubjectId, Package: body.Package, PromoCodeId: body.PromoCodeId})
 	if err != nil {
 		c.JSON(400, gin.H{"message": err.Error()})
-		if !errors.Is(err, postgres.ErrPremiumNotConfigured) && !errors.Is(err, postgres.ErrInvalidPackage) {
+		if !errors.Is(err, postgres.ErrPremiumNotConfigured) && !errors.Is(err, postgres.ErrInvalidPackage) && !errors.Is(err, postgres.ErrInvalidSubject) {
 			slog.Error("Error creating premium order: ", err)
 			smssender(c, err, http.StatusBadRequest)
 		}

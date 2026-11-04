@@ -481,16 +481,12 @@ func (r *PromoCodeRepo) Check(req *m.PromoCodeCheckReq) (*m.PromoCodeCheckRes, e
 	var amount float64
 	var err error
 	if isPremium {
-		if !m.IsPremiumPackage(req.Package) {
-			res.Message = ErrInvalidPackage.Error()
-			return res, ErrInvalidPackage
+		_, price, _, serr := NewPremiumRepo(r.db).SubjectPrice(context.Background(), req.SubjectId, req.Package)
+		if serr != nil {
+			res.Message = serr.Error()
+			return res, serr
 		}
-		settings, serr := NewPremiumRepo(r.db).GetSettings(context.Background(), req.Package)
-		if serr != nil || settings.Price <= 0 {
-			res.Message = ErrPremiumNotConfigured.Error()
-			return res, ErrPremiumNotConfigured
-		}
-		amount = float64(settings.Price)
+		amount = float64(price)
 	} else {
 		err = r.db.QueryRow(`
 		SELECT (opt->>'price')::numeric(12,2)

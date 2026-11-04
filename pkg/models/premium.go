@@ -32,24 +32,29 @@ type PremiumSettings struct {
 }
 
 type PremiumOrderBody struct {
-	Package     string `json:"package"`
+	SubjectId   string `json:"subject_id"`
+	Package     string `json:"package"` // eski usul, subject_id bo'lmasa shu paketdagi fan olinadi
 	PromoCodeId string `json:"promocode_id"`
 }
 
 type PremiumOrderReq struct {
 	UserId      string
+	SubjectId   string
 	Package     string
 	PromoCodeId string
 }
 
+// PackageStatus bitta premium fan (modul) bo'yicha obuna holati.
 type PackageStatus struct {
-	Package  string  `json:"package"`
-	IsActive bool    `json:"is_active"`
-	Until    *string `json:"until"`
+	SubjectId string  `json:"subject_id"`
+	Name      *string `json:"name"`
+	Package   *string `json:"package"`
+	IsActive  bool    `json:"is_active"`
+	Until     *string `json:"until"`
 }
 
 // AccessStatus foydalanuvchining premium va ustoz holati (T-12, T-15, T-16).
-// is_premium va premium_until istalgan paket bo'yicha; paketma-paket holat packages ichida.
+// is_premium va premium_until istalgan premium fan bo'yicha; fanma-fan holat packages ichida.
 type AccessStatus struct {
 	IsPremium    bool            `json:"is_premium"`
 	PremiumUntil *string         `json:"premium_until"`
@@ -57,12 +62,17 @@ type AccessStatus struct {
 	Packages     []PackageStatus `json:"packages"`
 }
 
+// PremiumPackageInfo Premium ekranidagi bitta modul kartochkasi: fan, ichidagi kurslar, narx va holat.
 type PremiumPackageInfo struct {
-	Package        string  `json:"package"`
-	Price          int     `json:"price"`
-	DurationMonths int     `json:"duration_months"`
-	IsActive       bool    `json:"is_active"`
-	Until          *string `json:"until"`
+	SubjectId      string   `json:"subject_id"`
+	Name           *string  `json:"name"`
+	ImageUrl       *string  `json:"image_url"`
+	Package        *string  `json:"package"`
+	Courses        []string `json:"courses"`
+	Price          int      `json:"price"`
+	DurationMonths int      `json:"duration_months"`
+	IsActive       bool     `json:"is_active"`
+	Until          *string  `json:"until"`
 }
 
 type PremiumInfoRes struct {

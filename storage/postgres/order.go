@@ -338,6 +338,8 @@ func (r *OrderRepo) GetById(req *m.ById) (*m.OrderStatisticRes, error) {
 		o.payment_type,
 		o.type,
 		o.package,
+		o.subject_id,
+		sb.name ->> 'uz' AS subject_name,
 		o.status,
 		o.comment,
 		o.check_url,
@@ -348,6 +350,7 @@ func (r *OrderRepo) GetById(req *m.ById) (*m.OrderStatisticRes, error) {
 	LEFT JOIN courses c ON c.id = o.course_id
 	LEFT JOIN tariffs t ON t.id = o.tariff_id
 	LEFT JOIN promocodes p ON p.id = o.promo_id
+	LEFT JOIN subjects sb ON sb.id = o.subject_id
 	WHERE o.id = $1
 	`
 
@@ -372,6 +375,8 @@ func (r *OrderRepo) GetById(req *m.ById) (*m.OrderStatisticRes, error) {
 		&order.PaymentType,
 		&order.OrderType,
 		&order.Package,
+		&order.SubjectId,
+		&order.SubjectName,
 		&order.Status,
 		&order.Comment,
 		&order.CheckUrl,
@@ -411,6 +416,8 @@ func (r *OrderRepo) GetAll(req *m.OrderGetListReq) (*m.PaginationResponse, *m.Or
 		o.payment_type,
 		o.type,
 		o.package,
+		o.subject_id,
+		sb.name ->> 'uz' AS subject_name,
 		o.status,
 		o.comment,
 		o.check_url,
@@ -421,6 +428,7 @@ func (r *OrderRepo) GetAll(req *m.OrderGetListReq) (*m.PaginationResponse, *m.Or
 	LEFT JOIN courses c ON c.id = o.course_id
 	LEFT JOIN tariffs t ON t.id = o.tariff_id
 	LEFT JOIN promocodes p ON p.id = o.promo_id
+	LEFT JOIN subjects sb ON sb.id = o.subject_id
 	WHERE 1=1
 	`
 
@@ -595,6 +603,8 @@ func (r *OrderRepo) GetAll(req *m.OrderGetListReq) (*m.PaginationResponse, *m.Or
 			&order.PaymentType,
 			&order.OrderType,
 			&order.Package,
+			&order.SubjectId,
+			&order.SubjectName,
 			&order.Status,
 			&order.Comment,
 			&order.CheckUrl,

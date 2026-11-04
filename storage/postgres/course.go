@@ -732,6 +732,8 @@ func (r *CourseRepo) GetByIdMobile(req *m.ByIdMobile) (*m.MobileCourseRes, error
 		  c.is_public 		   AS is_public,
 		  c.can_buy            AS can_buy,
 		  (SELECT sb.package FROM subjects sb WHERE sb.id = c.subject_id) AS package,
+		  c.subject_id::text   AS subject_id,
+		  COALESCE((SELECT sb.premium_price FROM subjects sb WHERE sb.id = c.subject_id), 0) AS premium_price,
 	  
 		  c.total_lessons      AS lessons,
 		  c.total_sources      AS total_sources,
@@ -758,11 +760,11 @@ func (r *CourseRepo) GetByIdMobile(req *m.ByIdMobile) (*m.MobileCourseRes, error
 			    AND uc.started_at <= NOW()
 			    AND (uc.ended_at IS NULL OR uc.ended_at > NOW())
 			)
-			-- T-12: kurs fani paketidagi (yoki eski umumiy) faol premium kursni ochadi
+			-- T-12: kurs fanining (yoki eski umumiy) faol premiumi kursni ochadi
 			OR EXISTS (
 			  SELECT 1 FROM user_subscriptions us
 			  WHERE us.user_id = $2 AND us.started_at <= NOW() AND us.ended_at > NOW()
-			    AND (us.package = 'all' OR us.package = (SELECT sb.package FROM subjects sb WHERE sb.id = c.subject_id))
+			    AND (us.subject_id = c.subject_id OR (us.subject_id IS NULL AND us.package IN ('all', (SELECT sb.package FROM subjects sb WHERE sb.id = c.subject_id))))
 			)
 			-- T-16: ustozga barcha kurslar doimiy ochiq
 			OR EXISTS (
@@ -848,6 +850,8 @@ func (r *CourseRepo) GetByIdMobile(req *m.ByIdMobile) (*m.MobileCourseRes, error
 		cb.is_public,
 		cb.can_buy,
 		cb.package,
+		cb.subject_id,
+		cb.premium_price,
 	  
 		cb.tests,
 		cb.documents,
@@ -876,6 +880,8 @@ func (r *CourseRepo) GetByIdMobile(req *m.ByIdMobile) (*m.MobileCourseRes, error
 		&res.IsPublic,
 		&res.CanBuy,
 		&res.Package,
+		&res.SubjectId,
+		&res.PremiumPrice,
 		&res.Tests,
 		&res.Documents,
 		&res.Duration,

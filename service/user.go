@@ -211,7 +211,7 @@ func (s *UserService) GetById(ctx context.Context, req *m.ById) (*m.UserRes, err
 		return nil, err
 	}
 
-	status, err := s.storage.PremiumS.GetStatus(ctx, req.Id)
+	status, err := s.storage.PremiumS.GetStatus(ctx, req.Id, "uz")
 	if err != nil {
 		return nil, err
 	}

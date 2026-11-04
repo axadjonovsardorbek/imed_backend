@@ -18,6 +18,8 @@ type OrderStatisticRes struct {
 	PaymentType    string  `json:"payment_type"`
 	OrderType      string  `json:"order_type"`
 	Package        *string `json:"package"`
+	SubjectId      *string `json:"subject_id"`
+	SubjectName    *string `json:"subject_name"`
 	Status         string  `json:"status"`
 	Comment        *string `json:"comment,omitempty"`
 	CheckUrl       *string `json:"check_url,omitempty"`

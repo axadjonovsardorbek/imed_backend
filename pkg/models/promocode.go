@@ -93,6 +93,7 @@ type PromoCodeCheckRes struct {
 
 type PromoCodeCheckReq struct {
 	Type      string `json:"type"` // "premium" yoki bo'sh (kurs)
+	SubjectId string `json:"subject_id"`
 	Package   string `json:"package"`
 	PromoCode string `json:"promocode"`
 	CourseId  string `json:"course_id"`
@@ -101,8 +102,9 @@ type PromoCodeCheckReq struct {
 }
 
 type PromoCodeCheckBody struct {
-	Type      string `json:"type"` // "premium" bo'lsa course_id/tariff_id kerak emas, package kerak
-	Package   string `json:"package"`
+	Type      string `json:"type"` // "premium" bo'lsa course_id/tariff_id kerak emas, subject_id kerak
+	SubjectId string `json:"subject_id"`
+	Package   string `json:"package"` // eski usul, subject_id o'rniga
 	PromoCode string `json:"promocode"`
 	CourseId  string `json:"course_id"`
 	TariffId  string `json:"tariff_id"`

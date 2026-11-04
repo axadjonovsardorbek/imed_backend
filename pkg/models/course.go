@@ -211,22 +211,24 @@ type UserCourseGetListMobileReq struct {
 }
 
 type MobileCourseRes struct {
-	Id          string                  `json:"id"`
-	Name        *string                 `json:"name"`
-	Description *string                 `json:"description"`
-	ImageUrl    *string                 `json:"image_url"`
-	IsPublic    *bool                   `json:"is_public"`
-	TeacherId   string                  `json:"teacher_id"`
-	TeacherName *string                 `json:"teacher_name"`
-	HasAccess   bool                    `json:"has_access"`
-	CanBuy      bool                    `json:"can_buy"`
-	Package     *string                 `json:"package"` // kursni ochadigan premium paket (T-12)
-	Price       PriceField              `json:"price"`
-	Tests       int                     `json:"tests"`
-	Documents   int                     `json:"documents"`
-	Duration    int                     `json:"duration"`
-	Lessons     int                     `json:"lessons"`
-	Modules     []MobileCourseModuleRes `json:"modules"`
+	Id           string                  `json:"id"`
+	Name         *string                 `json:"name"`
+	Description  *string                 `json:"description"`
+	ImageUrl     *string                 `json:"image_url"`
+	IsPublic     *bool                   `json:"is_public"`
+	TeacherId    string                  `json:"teacher_id"`
+	TeacherName  *string                 `json:"teacher_name"`
+	HasAccess    bool                    `json:"has_access"`
+	CanBuy       bool                    `json:"can_buy"`
+	Package      *string                 `json:"package"` // kursni ochadigan premium paket (T-12)
+	SubjectId    *string                 `json:"subject_id"`
+	PremiumPrice int                     `json:"premium_price"` // kurs fanining premium narxi, 0 bo'lsa fan premiumsiz
+	Price        PriceField              `json:"price"`
+	Tests        int                     `json:"tests"`
+	Documents    int                     `json:"documents"`
+	Duration     int                     `json:"duration"`
+	Lessons      int                     `json:"lessons"`
+	Modules      []MobileCourseModuleRes `json:"modules"`
 }
 
 type MobileCourseModuleRes struct {
