@@ -373,7 +373,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Verify the provided confirmation code and return a token if valid",
+                "description": "Returns tokens. For type \"sms\" the user is created if the phone is new; response also has is_new_user and has_full_name (false: show \"Keling, tanishamiz\"). Errors: 400 \"invalid code\", 400 \"code expired\", 429 \"too many attempts\"",
                 "consumes": [
                     "application/json"
                 ],
@@ -424,7 +424,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Send a confirmation code to the provided email address",
+                "description": "type \"sms\": identifier is +998XXXXXXXXX, login and registration are one flow. Response has resend_after_sec and expires_in_sec. 429 \"too many requests\" before resend_after_sec, 429 \"daily limit reached\". Until an SMS provider is connected the code is SMS_DEFAULT_OTP (111111)",
                 "consumes": [
                     "application/json"
                 ],
@@ -434,7 +434,7 @@ const docTemplate = `{
                 "tags": [
                     "auth"
                 ],
-                "summary": "Send confirmation code to email",
+                "summary": "Send confirmation code (sms, email or telegram)",
                 "parameters": [
                     {
                         "description": "Code Details",
@@ -2182,6 +2182,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "FCM token",
                         "name": "fcm_token",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Surname",
+                        "name": "surname",
                         "in": "formData"
                     },
                     {
@@ -10961,6 +10967,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "premium_until": {
+                    "type": "string"
+                },
+                "surname": {
                     "type": "string"
                 },
                 "tests_count": {

@@ -2,8 +2,10 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	m "imed/pkg/models"
+	"imed/service"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -11,8 +13,8 @@ import (
 )
 
 // SendConfirmation godoc
-// @Summary Send confirmation code to email
-// @Description Send a confirmation code to the provided email address
+// @Summary Send confirmation code (sms, email or telegram)
+// @Description type "sms": identifier is +998XXXXXXXXX, login and registration are one flow. Response has resend_after_sec and expires_in_sec. 429 "too many requests" before resend_after_sec, 429 "daily limit reached". Until an SMS provider is connected the code is SMS_DEFAULT_OTP (111111)
 // @Tags auth
 // @Accept  json
 // @Produce  json
@@ -32,10 +34,20 @@ func (h *Handler) SendConfirmation(c *gin.Context) {
 		return
 	}
 
+	if req.Type == "sms" {
+		res, err := h.Clients.User.SmsSend(context.Background(), &m.SmsSendReq{PhoneNumber: req.Identifier})
+		if err != nil {
+			c.JSON(smsErrorStatus(err), gin.H{"message": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, res)
+		return
+	}
+
 	if req.Type != "email" && req.Type != "telegram" {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid type, must be 'email' or 'telegram'"})
-		slog.Error("Invalid type, must be 'email' or 'telegram'")
-		smssender(c, fmt.Errorf("invalid type, must be 'email' or 'telegram'"), http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid type, must be 'sms', 'email' or 'telegram'"})
+		slog.Error("Invalid type, must be 'sms', 'email' or 'telegram'")
+		smssender(c, fmt.Errorf("invalid type, must be 'sms', 'email' or 'telegram'"), http.StatusBadRequest)
 		return
 	}
 
@@ -63,7 +75,7 @@ func (h *Handler) SendConfirmation(c *gin.Context) {
 
 // VerifyConfirmation godoc
 // @Summary Verify confirmation code
-// @Description Verify the provided confirmation code and return a token if valid
+// @Description Returns tokens. For type "sms" the user is created if the phone is new; response also has is_new_user and has_full_name (false: show "Keling, tanishamiz"). Errors: 400 "invalid code", 400 "code expired", 429 "too many attempts"
 // @Tags auth
 // @Accept  json
 // @Produce  json
@@ -80,6 +92,16 @@ func (h *Handler) VerifyConfirmation(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 		slog.Error("Error binding request body", err)
 		smssender(c, err, http.StatusBadRequest)
+		return
+	}
+
+	if req.Type == "sms" {
+		res, err := h.Clients.User.SmsVerify(context.Background(), &m.SmsVerifyReq{PhoneNumber: req.Identifier, Code: req.ConfirmationCode})
+		if err != nil {
+			c.JSON(smsErrorStatus(err), gin.H{"message": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, res)
 		return
 	}
 
@@ -103,9 +125,9 @@ func (h *Handler) VerifyConfirmation(c *gin.Context) {
 	}
 
 	if req.Type != "email" && req.Type != "telegram" {
-		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid type, must be 'email' or 'telegram'"})
-		slog.Error("Invalid type, must be 'email' or 'telegram'")
-		smssender(c, fmt.Errorf("invalid type, must be 'email' or 'telegram'"), http.StatusBadRequest)
+		c.JSON(http.StatusBadRequest, gin.H{"message": "invalid type, must be 'sms', 'email' or 'telegram'"})
+		slog.Error("Invalid type, must be 'sms', 'email' or 'telegram'")
+		smssender(c, fmt.Errorf("invalid type, must be 'sms', 'email' or 'telegram'"), http.StatusBadRequest)
 		return
 	}
 
@@ -121,4 +143,16 @@ func (h *Handler) VerifyConfirmation(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, res)
+}
+
+// smsErrorStatus SMS kirish xatolarini AUTH_API.md dagi HTTP kodlarga moslaydi.
+func smsErrorStatus(err error) int {
+	switch {
+	case errors.Is(err, service.ErrSmsTooOften), errors.Is(err, service.ErrSmsDailyLimit), errors.Is(err, service.ErrSmsTooManyAttempts):
+		return http.StatusTooManyRequests
+	case errors.Is(err, service.ErrInvalidPhone), errors.Is(err, service.ErrSmsCodeWrong), errors.Is(err, service.ErrSmsCodeExpired):
+		return http.StatusBadRequest
+	}
+	slog.Error("sms auth failed", "err", err)
+	return http.StatusInternalServerError
 }

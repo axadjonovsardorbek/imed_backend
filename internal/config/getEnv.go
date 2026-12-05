@@ -38,6 +38,8 @@ type Config struct {
 	AUTO_CONTENT_PUSH    bool
 	// TARIFF_SALES_CLOSED true bo'lsa eski tariflar bo'yicha yangi to'lov va tarif yaratish yopiladi (T-11).
 	TARIFF_SALES_CLOSED bool
+	// SMS_DEFAULT_OTP SMS provayder ulanguncha hamma raqamga shu kod qabul qilinadi, SMS yuborilmaydi.
+	SMS_DEFAULT_OTP string
 
 	MINIO_ENDPOINT    string
 	MINIO_PORT        string
@@ -74,6 +76,7 @@ func Load() Config {
 	config.GIN_MODE = cast.ToString(coalesce("GIN_MODE", "release"))
 	config.AUTO_CONTENT_PUSH = cast.ToBool(coalesce("AUTO_CONTENT_PUSH", false))
 	config.TARIFF_SALES_CLOSED = cast.ToBool(coalesce("TARIFF_SALES_CLOSED", false))
+	config.SMS_DEFAULT_OTP = cast.ToString(coalesce("SMS_DEFAULT_OTP", "111111"))
 
 	config.POSTGRES_HOST = cast.ToString(coalesce("POSTGRES_HOST", "postgres"))
 	config.POSTGRES_PORT = cast.ToInt(coalesce("POSTGRES_PORT", 5432))

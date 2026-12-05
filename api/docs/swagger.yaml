@@ -2072,6 +2072,8 @@ definitions:
         type: string
       premium_until:
         type: string
+      surname:
+        type: string
       tests_count:
         type: integer
       updated_at:
@@ -2318,7 +2320,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Verify the provided confirmation code and return a token if valid
+      description: 'Returns tokens. For type "sms" the user is created if the phone
+        is new; response also has is_new_user and has_full_name (false: show "Keling,
+        tanishamiz"). Errors: 400 "invalid code", 400 "code expired", 429 "too many
+        attempts"'
       parameters:
       - description: Code Details
         in: body
@@ -2350,7 +2355,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: Send a confirmation code to the provided email address
+      description: 'type "sms": identifier is +998XXXXXXXXX, login and registration
+        are one flow. Response has resend_after_sec and expires_in_sec. 429 "too many
+        requests" before resend_after_sec, 429 "daily limit reached". Until an SMS
+        provider is connected the code is SMS_DEFAULT_OTP (111111)'
       parameters:
       - description: Code Details
         in: body
@@ -2375,7 +2383,7 @@ paths:
             type: string
       security:
       - BearerAuth: []
-      summary: Send confirmation code to email
+      summary: Send confirmation code (sms, email or telegram)
       tags:
       - auth
   /mobile/banner:
@@ -3470,6 +3478,10 @@ paths:
       - description: FCM token
         in: formData
         name: fcm_token
+        type: string
+      - description: Surname
+        in: formData
+        name: surname
         type: string
       - description: Language (e.g. uz, ru, en)
         in: formData

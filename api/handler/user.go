@@ -475,6 +475,7 @@ func (h *Handler) GetProfileUser(c *gin.Context) {
 // @Param phone_number formData string false "Phone number"
 // @Param email formData string false "Email"
 // @Param fcm_token formData string false "FCM token"
+// @Param surname formData string false "Surname"
 // @Param language formData string false "Language (e.g. uz, ru, en)"
 // @Param image formData file false "Profile image (jpg/png/webp)"
 // @Success 200 {object} string "Profile updated"
@@ -485,6 +486,7 @@ func (h *Handler) UpdateProfileUser(c *gin.Context) {
 
 	req := m.UserUpdateReq{
 		Name:        formStr(c, "name"),
+		Surname:     formStr(c, "surname"),
 		PhoneNumber: formStr(c, "phone_number"),
 		FCMToken:    formStr(c, "fcm_token"),
 		Language:    formStr(c, "language"),

@@ -101,6 +101,7 @@ type SourceI interface {
 type UserI interface {
 	EmailLogin(req *m.ConfirmationReq) (*m.TokenRes, error)
 	TelegramLogin(req *m.TelegramLoginReq) (*m.TokenRes, error)
+	PhoneLogin(ctx context.Context, phone string) (*m.SmsLoginRes, error)
 	GetToken(user_id string) (*string, error)
 	GetTokens(ctx context.Context, f m.TokenFilter) ([]string, error)
 	CreateUser(req *m.UserLoginReq) (*m.ById, error)

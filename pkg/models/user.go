@@ -15,6 +15,36 @@ type ConfirmationReq struct {
 	ConfirmationCode string `json:"confirmation_code"`
 	Type             string `json:"type"` // "email" or "telegram"
 }
+
+// SmsSendReq telefon orqali kirish/ro'yxatdan o'tish, 1-qadam: kod so'rash
+// (POST /mobile/auth/user/otp/send, type "sms").
+type SmsSendReq struct {
+	PhoneNumber string
+}
+
+type SmsSendRes struct {
+	Message        string `json:"message"`
+	ResendAfterSec int    `json:"resend_after_sec"`
+	ExpiresInSec   int    `json:"expires_in_sec"`
+}
+
+// SmsVerifyReq 2-qadam: raqam va kelgan kod (POST /mobile/auth/user/otp/confirm, type "sms").
+type SmsVerifyReq struct {
+	PhoneNumber string
+	Code        string
+}
+
+// SmsLoginRes token va profil holati. is_new_user (= has_full_name emas) true bo'lsa
+// ilova "Keling, tanishamiz" ekranini ochadi; ism kiritmay chiqib ketgan foydalanuvchida ham true.
+type SmsLoginRes struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	Id           string `json:"id"`
+	Role         string `json:"role"`
+	IsNewUser    bool   `json:"is_new_user"`
+	HasFullName  bool   `json:"has_full_name"`
+}
+
 type UserCheckReq struct {
 	Identifier string `json:"identifier"`
 }
@@ -32,6 +62,7 @@ type UserLoginReq struct {
 type UserRes struct {
 	Id           string  `json:"id"`
 	Name         *string `json:"name"`
+	Surname      *string `json:"surname"`
 	PhoneNumber  *string `json:"phone_number"`
 	Email        *string `json:"email"`
 	FCMToken     *string `json:"fcm_token"`
@@ -59,6 +90,7 @@ type InactiveUser struct {
 type UserUpdateReq struct {
 	Id          string `json:"id"`
 	Name        string `json:"name"`
+	Surname     string `json:"surname"`
 	PhoneNumber string `json:"phone_number"`
 	Email       string `json:"email"`
 	ImageUrl    string `json:"image_url"`
@@ -68,6 +100,7 @@ type UserUpdateReq struct {
 
 type UserUpdateBody struct {
 	Name        string `json:"name"`
+	Surname     string `json:"surname"`
 	PhoneNumber string `json:"phone_number"`
 	Email       string `json:"email"`
 	ImageUrl    string `json:"image_url"`

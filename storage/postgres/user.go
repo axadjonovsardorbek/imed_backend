@@ -316,6 +316,44 @@ func (r *UserRepo) TelegramLogin(req *m.TelegramLoginReq) (*m.TokenRes, error) {
 	}
 }
 
+// PhoneLogin SMS kod tasdiqlangandan keyin chaqiriladi: raqam bo'yicha foydalanuvchini topadi,
+// bo'lmasa yaratadi (login va ro'yxatdan o'tish bitta). Ilova ism va familiyani bitta name ga
+// yozadi, shuning uchun has_full_name name to'ldirilganini bildiradi.
+func (r *UserRepo) PhoneLogin(ctx context.Context, phone string) (*m.SmsLoginRes, error) {
+	var (
+		id   string
+		name sql.NullString
+	)
+	err := r.db.QueryRowContext(ctx, `
+	SELECT id, name FROM users
+	WHERE phone_number = $1 AND deleted_at = 0
+	ORDER BY created_at LIMIT 1
+	`, phone).Scan(&id, &name)
+	if err == sql.ErrNoRows {
+		id = uuid.NewString()
+		// name NOT NULL: ism keyin "Keling, tanishamiz" ekranida kiritiladi.
+		if _, err := r.db.ExecContext(ctx, `INSERT INTO users (id, phone_number, name) VALUES ($1, $2, '')`, id, phone); err != nil {
+			return nil, fmt.Errorf("error while creating user: %w", err)
+		}
+	} else if err != nil {
+		return nil, fmt.Errorf("error while getting user by phone: %w", err)
+	}
+	hasFullName := strings.TrimSpace(name.String) != "" && name.String != "Foydalanuvchi"
+
+	tkn, err := token.GenerateJWTToken(id, "user", r.rdb)
+	if err != nil {
+		return nil, err
+	}
+	return &m.SmsLoginRes{
+		AccessToken:  tkn.AccessToken,
+		RefreshToken: tkn.RefreshToken,
+		Id:           id,
+		Role:         "user",
+		IsNewUser:    !hasFullName,
+		HasFullName:  hasFullName,
+	}, nil
+}
+
 func (r *UserRepo) Login(req *m.UserLoginReq) (*m.TokenRes, error) {
 
 	var id string
@@ -426,6 +464,7 @@ func (r *UserRepo) GetById(req *m.ById) (*m.UserRes, error) {
 	SELECT
 		id,
 		name,
+		surname,
 		phone_number,
 		email,
 		fcm_token,
@@ -451,6 +490,7 @@ func (r *UserRepo) GetById(req *m.ById) (*m.UserRes, error) {
 	err := row.Scan(
 		&user.Id,
 		&user.Name,
+		&user.Surname,
 		&user.PhoneNumber,
 		&user.Email,
 		&user.FCMToken,
@@ -572,6 +612,10 @@ func (r *UserRepo) Update(req *m.UserUpdateReq) (*m.Void, error) {
 	if req.Name != "" && req.Name != "string" {
 		conditions = append(conditions, " name = $"+strconv.Itoa(len(args)+1))
 		args = append(args, req.Name)
+	}
+	if req.Surname != "" && req.Surname != "string" {
+		conditions = append(conditions, " surname = $"+strconv.Itoa(len(args)+1))
+		args = append(args, req.Surname)
 	}
 	if req.PhoneNumber != "" && req.PhoneNumber != "string" {
 		var exists bool

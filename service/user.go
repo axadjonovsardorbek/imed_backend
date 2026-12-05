@@ -316,3 +316,105 @@ func topCacheKey(typ string, limit int) string {
 func (s *UserService) TouchLastSeen(ctx context.Context, userID string) error {
 	return s.storage.UserS.TouchLastSeen(ctx, userID)
 }
+
+// SMS kirish (2.1 TZ, 1-bosqich). Shartlar mobil jamoa AUTH_API.md hujjati bo'yicha.
+const (
+	smsOtpTTL      = 2 * time.Minute
+	smsResendAfter = time.Minute
+	smsMaxAttempts = 5
+	smsDailyLimit  = 10
+)
+
+var (
+	ErrInvalidPhone       = errors.New("invalid phone number")
+	ErrSmsTooOften        = errors.New("too many requests")
+	ErrSmsDailyLimit      = errors.New("daily limit reached")
+	ErrSmsCodeExpired     = errors.New("code expired")
+	ErrSmsCodeWrong       = errors.New("invalid code")
+	ErrSmsTooManyAttempts = errors.New("too many attempts")
+)
+
+// NormalizePhone raqamni +998XXXXXXXXX ko'rinishiga keltiradi: 901234567, 998901234567 va
+// +998 90 123-45-67 bir xil qabul qilinadi.
+func NormalizePhone(phone string) (string, error) {
+	var b strings.Builder
+	for _, r := range phone {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	d := b.String()
+	if len(d) == 9 {
+		d = "998" + d
+	}
+	if len(d) != 12 || !strings.HasPrefix(d, "998") {
+		return "", ErrInvalidPhone
+	}
+	return "+" + d, nil
+}
+
+// SmsSend kirish kodini beradi. SMS provayder ulanguncha kod SMS_DEFAULT_OTP, SMS yuborilmaydi.
+// Bitta raqamga kod daqiqasiga bir martadan va sutkasiga smsDailyLimit martadan ko'p berilmaydi.
+func (s *UserService) SmsSend(ctx context.Context, req *m.SmsSendReq) (*m.SmsSendRes, error) {
+	phone, err := NormalizePhone(req.PhoneNumber)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := s.rdb.SetNX(ctx, "sms:cd:"+phone, 1, smsResendAfter).Result()
+	if err != nil {
+		return nil, fmt.Errorf("failed to save verification code: %w", err)
+	}
+	if !ok {
+		return nil, ErrSmsTooOften
+	}
+	dayKey := "sms:day:" + time.Now().Format("20060102") + ":" + phone
+	sent, err := s.rdb.Incr(ctx, dayKey).Result()
+	if err != nil {
+		return nil, fmt.Errorf("failed to save verification code: %w", err)
+	}
+	s.rdb.Expire(ctx, dayKey, 24*time.Hour)
+	if sent > smsDailyLimit {
+		return nil, ErrSmsDailyLimit
+	}
+
+	code := config.Load().SMS_DEFAULT_OTP
+	pipe := s.rdb.TxPipeline()
+	pipe.Set(ctx, "sms:otp:"+phone, code, smsOtpTTL)
+	pipe.Del(ctx, "sms:try:"+phone)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return nil, fmt.Errorf("failed to save verification code: %w", err)
+	}
+	slog.Info("otp issued", "type", "sms")
+	return &m.SmsSendRes{
+		Message:        "code sent",
+		ResendAfterSec: int(smsResendAfter.Seconds()),
+		ExpiresInSec:   int(smsOtpTTL.Seconds()),
+	}, nil
+}
+
+// SmsVerify kodni tekshiradi va token qaytaradi; raqam bazada bo'lmasa foydalanuvchi yaratiladi.
+// smsMaxAttempts marta xato kiritilsa kod bekor bo'ladi, yangisini so'rash kerak.
+func (s *UserService) SmsVerify(ctx context.Context, req *m.SmsVerifyReq) (*m.SmsLoginRes, error) {
+	phone, err := NormalizePhone(req.PhoneNumber)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := s.rdb.Get(ctx, "sms:otp:"+phone).Result()
+	if err == redis.Nil {
+		return nil, ErrSmsCodeExpired
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read verification code: %w", err)
+	}
+	if strings.TrimSpace(req.Code) != stored {
+		tries, _ := s.rdb.Incr(ctx, "sms:try:"+phone).Result()
+		s.rdb.Expire(ctx, "sms:try:"+phone, smsOtpTTL)
+		if tries >= smsMaxAttempts {
+			s.rdb.Del(ctx, "sms:otp:"+phone, "sms:try:"+phone)
+			return nil, ErrSmsTooManyAttempts
+		}
+		return nil, ErrSmsCodeWrong
+	}
+	s.rdb.Del(ctx, "sms:otp:"+phone, "sms:try:"+phone)
+	return s.storage.UserS.PhoneLogin(ctx, phone)
+}
