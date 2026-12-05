@@ -319,10 +319,7 @@ func (s *UserService) TouchLastSeen(ctx context.Context, userID string) error {
 
 // SMS kirish (2.1 TZ, 1-bosqich). Shartlar mobil jamoa AUTH_API.md hujjati bo'yicha.
 const (
-	smsOtpTTL      = 2 * time.Minute
-	smsResendAfter = time.Minute
-	smsMaxAttempts = 5
-	smsDailyLimit  = 10
+	smsOtpTTL = 2 * time.Minute
 )
 
 var (
@@ -354,18 +351,22 @@ func NormalizePhone(phone string) (string, error) {
 }
 
 // SmsSend kirish kodini beradi. SMS provayder ulanguncha kod SMS_DEFAULT_OTP, SMS yuborilmaydi.
-// Bitta raqamga kod daqiqasiga bir martadan va sutkasiga smsDailyLimit martadan ko'p berilmaydi.
+// Bitta raqamga kod SMS_RESEND_AFTER_SEC da bir martadan va sutkasiga SMS_DAILY_LIMIT martadan ko'p berilmaydi.
 func (s *UserService) SmsSend(ctx context.Context, req *m.SmsSendReq) (*m.SmsSendRes, error) {
 	phone, err := NormalizePhone(req.PhoneNumber)
 	if err != nil {
 		return nil, err
 	}
-	ok, err := s.rdb.SetNX(ctx, "sms:cd:"+phone, 1, smsResendAfter).Result()
-	if err != nil {
-		return nil, fmt.Errorf("failed to save verification code: %w", err)
-	}
-	if !ok {
-		return nil, ErrSmsTooOften
+	cfg := config.Load()
+	resendAfter := time.Duration(cfg.SMS_RESEND_AFTER_SEC) * time.Second
+	if resendAfter > 0 {
+		ok, err := s.rdb.SetNX(ctx, "sms:cd:"+phone, 1, resendAfter).Result()
+		if err != nil {
+			return nil, fmt.Errorf("failed to save verification code: %w", err)
+		}
+		if !ok {
+			return nil, ErrSmsTooOften
+		}
 	}
 	dayKey := "sms:day:" + time.Now().Format("20060102") + ":" + phone
 	sent, err := s.rdb.Incr(ctx, dayKey).Result()
@@ -373,11 +374,11 @@ func (s *UserService) SmsSend(ctx context.Context, req *m.SmsSendReq) (*m.SmsSen
 		return nil, fmt.Errorf("failed to save verification code: %w", err)
 	}
 	s.rdb.Expire(ctx, dayKey, 24*time.Hour)
-	if sent > smsDailyLimit {
+	if sent > int64(cfg.SMS_DAILY_LIMIT) {
 		return nil, ErrSmsDailyLimit
 	}
 
-	code := config.Load().SMS_DEFAULT_OTP
+	code := cfg.SMS_DEFAULT_OTP
 	pipe := s.rdb.TxPipeline()
 	pipe.Set(ctx, "sms:otp:"+phone, code, smsOtpTTL)
 	pipe.Del(ctx, "sms:try:"+phone)
@@ -387,13 +388,13 @@ func (s *UserService) SmsSend(ctx context.Context, req *m.SmsSendReq) (*m.SmsSen
 	slog.Info("otp issued", "type", "sms")
 	return &m.SmsSendRes{
 		Message:        "code sent",
-		ResendAfterSec: int(smsResendAfter.Seconds()),
+		ResendAfterSec: cfg.SMS_RESEND_AFTER_SEC,
 		ExpiresInSec:   int(smsOtpTTL.Seconds()),
 	}, nil
 }
 
 // SmsVerify kodni tekshiradi va token qaytaradi; raqam bazada bo'lmasa foydalanuvchi yaratiladi.
-// smsMaxAttempts marta xato kiritilsa kod bekor bo'ladi, yangisini so'rash kerak.
+// SMS_MAX_ATTEMPTS marta xato kiritilsa kod bekor bo'ladi, yangisini so'rash kerak.
 func (s *UserService) SmsVerify(ctx context.Context, req *m.SmsVerifyReq) (*m.SmsLoginRes, error) {
 	phone, err := NormalizePhone(req.PhoneNumber)
 	if err != nil {
@@ -409,7 +410,7 @@ func (s *UserService) SmsVerify(ctx context.Context, req *m.SmsVerifyReq) (*m.Sm
 	if strings.TrimSpace(req.Code) != stored {
 		tries, _ := s.rdb.Incr(ctx, "sms:try:"+phone).Result()
 		s.rdb.Expire(ctx, "sms:try:"+phone, smsOtpTTL)
-		if tries >= smsMaxAttempts {
+		if tries >= int64(config.Load().SMS_MAX_ATTEMPTS) {
 			s.rdb.Del(ctx, "sms:otp:"+phone, "sms:try:"+phone)
 			return nil, ErrSmsTooManyAttempts
 		}

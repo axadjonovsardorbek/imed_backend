@@ -40,6 +40,10 @@ type Config struct {
 	TARIFF_SALES_CLOSED bool
 	// SMS_DEFAULT_OTP SMS provayder ulanguncha hamma raqamga shu kod qabul qilinadi, SMS yuborilmaydi.
 	SMS_DEFAULT_OTP string
+	// SMS kirish cheklovlari. Dev'da test uchun oshiriladi, prod'da default qoladi.
+	SMS_RESEND_AFTER_SEC int
+	SMS_DAILY_LIMIT      int
+	SMS_MAX_ATTEMPTS     int
 
 	MINIO_ENDPOINT    string
 	MINIO_PORT        string
@@ -77,6 +81,9 @@ func Load() Config {
 	config.AUTO_CONTENT_PUSH = cast.ToBool(coalesce("AUTO_CONTENT_PUSH", false))
 	config.TARIFF_SALES_CLOSED = cast.ToBool(coalesce("TARIFF_SALES_CLOSED", false))
 	config.SMS_DEFAULT_OTP = cast.ToString(coalesce("SMS_DEFAULT_OTP", "111111"))
+	config.SMS_RESEND_AFTER_SEC = cast.ToInt(coalesce("SMS_RESEND_AFTER_SEC", 60))
+	config.SMS_DAILY_LIMIT = cast.ToInt(coalesce("SMS_DAILY_LIMIT", 10))
+	config.SMS_MAX_ATTEMPTS = cast.ToInt(coalesce("SMS_MAX_ATTEMPTS", 5))
 
 	config.POSTGRES_HOST = cast.ToString(coalesce("POSTGRES_HOST", "postgres"))
 	config.POSTGRES_PORT = cast.ToInt(coalesce("POSTGRES_PORT", 5432))
