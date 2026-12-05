@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	m "imed/pkg/models"
 	"imed/storage/postgres"
@@ -141,4 +142,51 @@ func (h *Handler) CreatePremiumOrder(c *gin.Context) {
 		"order_id": res.Id,
 		"url":      res.Url,
 	})
+}
+
+// requestCountry so'rov IP'sining davlati. Server Cloudflare ortida, u har so'rovga
+// CF-IPCountry qo'yadi (ISO-3166 alpha-2; XX noma'lum, T1 Tor).
+func requestCountry(c *gin.Context) string {
+	return strings.ToUpper(strings.TrimSpace(c.GetHeader("CF-IPCountry")))
+}
+
+func requestIP(c *gin.Context) string {
+	if ip := strings.TrimSpace(c.GetHeader("CF-Connecting-IP")); ip != "" {
+		return ip
+	}
+	return c.ClientIP()
+}
+
+// recordLogin otp/confirm muvaffaqiyatli bo'lganda kirishni yozadi. Xato kirishni buzmaydi.
+func (h *Handler) recordLogin(c *gin.Context, userId string) {
+	if userId == "" {
+		return
+	}
+	if err := h.Clients.Premium.RecordLogin(context.Background(), userId, requestIP(c), requestCountry(c)); err != nil {
+		slog.Error("record login failed", "err", err)
+	}
+}
+
+// GetPremiumVisibility godoc
+// @Summary Should the app show premium offers to this user
+// @Description show_premium is true only when the request comes from UZ and the last 3 logins (otp/confirm) were from UZ. With fewer than 3 logins the existing ones are checked. reason: ok | foreign_ip | recent_foreign_login. Not cached: depends on IP
+// @Tags premium
+// @Produce json
+// @Success 200 {object} models.PremiumVisibilityRes
+// @Failure 400 {object} string
+// @Security BearerAuth
+// @Router /mobile/premium/visibility [get]
+func (h *Handler) GetPremiumVisibility(c *gin.Context) {
+	userId := claimData(c, "user_id")
+	if userId == "" {
+		return
+	}
+	res, err := h.Clients.Premium.Visibility(context.Background(), userId, requestCountry(c))
+	if err != nil {
+		c.JSON(400, gin.H{"message": err.Error()})
+		smssender(c, err, http.StatusBadRequest)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(200, res)
 }

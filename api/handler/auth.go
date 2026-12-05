@@ -101,6 +101,7 @@ func (h *Handler) VerifyConfirmation(c *gin.Context) {
 			c.JSON(smsErrorStatus(err), gin.H{"message": err.Error()})
 			return
 		}
+		h.recordLogin(c, res.Id)
 		c.JSON(http.StatusOK, res)
 		return
 	}
@@ -142,6 +143,7 @@ func (h *Handler) VerifyConfirmation(c *gin.Context) {
 		return
 	}
 
+	h.recordLogin(c, res.Id)
 	c.JSON(http.StatusOK, res)
 }
 

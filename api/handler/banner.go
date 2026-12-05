@@ -3,11 +3,16 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"regexp"
+	"strings"
+	"time"
 
 	m "imed/pkg/models"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"golang.org/x/exp/slog"
 )
 
@@ -62,6 +67,10 @@ func (h *Handler) CreateBanner(c *gin.Context) {
 	req.ImageUrl = string(imageurlJson)
 	req.LinkUrl = body.LinkUrl
 	req.OrderNum = body.OrderNum
+	if req.BannerExtra, err = bannerExtra(body.BannerExtraBody, body.LinkUrl, true); err != nil {
+		c.JSON(400, gin.H{"message": err.Error()})
+		return
+	}
 
 	slog.Info("Create banner", "Banner", req)
 	res, err := h.Clients.Banner.Create(context.Background(), &req)
@@ -206,6 +215,10 @@ func (h *Handler) UpdateBanner(c *gin.Context) {
 	req.ImageUrl = string(imageurlJson)
 	req.LinkUrl = body.LinkUrl
 	req.OrderNum = body.OrderNum
+	if req.BannerExtra, err = bannerExtra(body.BannerExtraBody, body.LinkUrl, false); err != nil {
+		c.JSON(400, gin.H{"message": err.Error()})
+		return
+	}
 
 	slog.Info("Update Banner", req)
 	_, err = h.Clients.Banner.Update(context.Background(), &req)
@@ -317,4 +330,105 @@ func (h *Handler) GetAllMobileBanners(c *gin.Context) {
 
 	slog.Info("Banners retrieved successfully")
 	c.JSON(200, data)
+}
+
+var bannerPages = map[string]bool{
+	"home": true, "my_courses": true, "rating": true, "subjects": true,
+	"free_courses": true, "notifications": true, "profile": true,
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$`)
+
+// bannerExtra BANNER_API.md dagi yangi maydonlarni tekshiradi va DB uchun JSON ga aylantiradi.
+// Target berilmasa eski link_url dan olinadi (eski admin panel uchun): bor bo'lsa url, bo'lmasa none.
+// isCreate=false bo'lsa berilmagan maydonlar nil qoladi va eski qiymat saqlanadi.
+func bannerExtra(b m.BannerExtraBody, linkUrl string, isCreate bool) (m.BannerExtra, error) {
+	res := m.BannerExtra{IsActive: b.IsActive, ArtworkUrl: b.ArtworkUrl, StartsAt: b.StartsAt, EndsAt: b.EndsAt}
+
+	toJSON := func(v any) *string {
+		bs, _ := json.Marshal(v)
+		s := string(bs)
+		return &s
+	}
+	if b.Label != nil {
+		res.Label = toJSON(b.Label)
+	}
+	if b.CtaText != nil {
+		res.CtaText = toJSON(b.CtaText)
+	}
+
+	if bg := b.Background; bg != nil {
+		switch bg.Type {
+		case "gradient":
+			if len(bg.Colors) < 2 || len(bg.Colors) > 3 {
+				return res, fmt.Errorf("background.colors must have 2 or 3 colors")
+			}
+			for _, c := range bg.Colors {
+				if !hexColor.MatchString(c) {
+					return res, fmt.Errorf("invalid background color: %s", c)
+				}
+			}
+			if bg.Angle == nil {
+				a := 120
+				bg.Angle = &a
+			}
+			bg.ImageUrl = ""
+		case "image":
+			if bg.ImageUrl == "" {
+				return res, fmt.Errorf("background.image_url is required")
+			}
+			bg.Colors, bg.Angle = nil, nil
+		default:
+			return res, fmt.Errorf("background.type must be 'gradient' or 'image'")
+		}
+		res.Background = toJSON(bg)
+	}
+
+	t := b.Target
+	if t == nil && (isCreate || linkUrl != "") {
+		t = &m.BannerTarget{Type: "none"}
+		if linkUrl != "" && linkUrl != "string" {
+			t = &m.BannerTarget{Type: "url", Url: linkUrl}
+		}
+	}
+	if t != nil {
+		clean := m.BannerTarget{Type: t.Type}
+		switch t.Type {
+		case "course", "lesson", "subject":
+			if _, err := uuid.Parse(t.Id); err != nil {
+				return res, fmt.Errorf("target.id is required for type %s", t.Type)
+			}
+			clean.Id = t.Id
+		case "premium":
+			if t.Id != "" {
+				if _, err := uuid.Parse(t.Id); err != nil {
+					return res, fmt.Errorf("invalid target.id")
+				}
+				clean.Id = t.Id
+			}
+		case "page":
+			if !bannerPages[t.Page] {
+				return res, fmt.Errorf("invalid target.page: %s", t.Page)
+			}
+			clean.Page = t.Page
+		case "url":
+			if !strings.HasPrefix(t.Url, "http://") && !strings.HasPrefix(t.Url, "https://") && !strings.HasPrefix(t.Url, "tg://") {
+				return res, fmt.Errorf("invalid target.url")
+			}
+			clean.Url = t.Url
+		case "none":
+		default:
+			return res, fmt.Errorf("invalid target.type: %s", t.Type)
+		}
+		res.Target = toJSON(clean)
+	}
+
+	for _, ts := range []*string{b.StartsAt, b.EndsAt} {
+		if ts != nil && *ts != "" {
+			if _, err := time.Parse(time.RFC3339, *ts); err != nil {
+				return res, fmt.Errorf("starts_at/ends_at must be RFC3339, e.g. 2026-12-01T00:00:00+05:00")
+			}
+		}
+	}
+	return res, nil
 }

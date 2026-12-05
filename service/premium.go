@@ -70,3 +70,36 @@ func (s *PremiumService) CreateOrder(ctx context.Context, req *m.PremiumOrderReq
 func (s *PremiumService) SetUstoz(ctx context.Context, req *m.UstozReq) (*m.Void, error) {
 	return s.storage.PremiumS.SetUstoz(ctx, req)
 }
+
+// Premium ko'rinishi qoidasi (PREMIUM_VISIBILITY_API.md):
+// hozirgi so'rov O'zbekistondan va oxirgi 3 ta kirishning hammasi O'zbekistondan.
+// Kirishlar 3 tadan kam bo'lsa borlari tekshiriladi, aks holda yangi foydalanuvchi premium ololmaydi.
+const (
+	premiumCountry      = "UZ"
+	premiumLoginHistory = 3
+)
+
+func (s *PremiumService) RecordLogin(ctx context.Context, userId, ip, country string) error {
+	return s.storage.PremiumS.RecordLogin(ctx, userId, ip, country)
+}
+
+func (s *PremiumService) Visibility(ctx context.Context, userId, country string) (*m.PremiumVisibilityRes, error) {
+	res := &m.PremiumVisibilityRes{Country: country}
+	if country != premiumCountry {
+		res.Reason = m.VisibilityForeignIP
+		return res, nil
+	}
+	countries, err := s.storage.PremiumS.RecentLoginCountries(ctx, userId, premiumLoginHistory)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range countries {
+		if c != premiumCountry {
+			res.Reason = m.VisibilityRecentForeignLogin
+			return res, nil
+		}
+	}
+	res.ShowPremium = true
+	res.Reason = m.VisibilityOK
+	return res, nil
+}

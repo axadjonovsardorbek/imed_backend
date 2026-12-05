@@ -225,4 +225,6 @@ type PremiumI interface {
 	SubjectPrice(ctx context.Context, subjectId, pkg string) (id string, price, months int, err error)
 	CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (*m.OrderCreateRes, error)
 	SetUstoz(ctx context.Context, req *m.UstozReq) (*m.Void, error)
+	RecordLogin(ctx context.Context, userId, ip, country string) error
+	RecentLoginCountries(ctx context.Context, userId string, limit int) ([]string, error)
 }

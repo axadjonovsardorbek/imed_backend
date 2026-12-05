@@ -21,6 +21,66 @@ func NewBannerRepo(db *sql.DB) *BannerRepo {
 	}
 }
 
+const bannerAdminColumns = `
+		id,
+		title,
+		description,
+		image_url,
+		link_url,
+		order_num,
+		label,
+		cta_text,
+		background,
+		artwork_url,
+		target,
+		is_active,
+		starts_at,
+		ends_at,
+		created_at,
+		updated_at`
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanBannerAdmin(row rowScanner, extra ...any) (*m.BannerRes, error) {
+	var title, description, imageUrl, label, cta, bg, target []byte
+	banner := m.BannerRes{}
+	dest := append(extra,
+		&banner.Id,
+		&title,
+		&description,
+		&imageUrl,
+		&banner.LinkUrl,
+		&banner.OrderNum,
+		&label,
+		&cta,
+		&bg,
+		&banner.ArtworkUrl,
+		&target,
+		&banner.IsActive,
+		&banner.StartsAt,
+		&banner.EndsAt,
+		&banner.CreatedAt,
+		&banner.UpdatedAt,
+	)
+	if err := row.Scan(dest...); err != nil {
+		return nil, err
+	}
+	m.UnmarshalIfSet(title, &banner.Title)
+	m.UnmarshalIfSet(description, &banner.Description)
+	m.UnmarshalIfSet(imageUrl, &banner.ImageUrl)
+	m.UnmarshalIfSet(label, &banner.Label)
+	m.UnmarshalIfSet(cta, &banner.CtaText)
+	if len(bg) > 0 && string(bg) != "null" {
+		banner.Background = &m.BannerBackground{}
+		_ = json.Unmarshal(bg, banner.Background)
+	}
+	banner.Target = &m.BannerTarget{Type: "none"}
+	m.UnmarshalIfSet(target, banner.Target)
+	return &banner, nil
+}
+
 func (r *BannerRepo) Create(req *m.BannerCreateReq) (*m.ById, error) {
 	id := uuid.NewString()
 	query := `
@@ -30,8 +90,18 @@ func (r *BannerRepo) Create(req *m.BannerCreateReq) (*m.ById, error) {
 		description,
 		image_url,
 		link_url,
-		order_num
-	) VALUES ($1, $2, $3, $4, $5, $6)
+		order_num,
+		label,
+		cta_text,
+		background,
+		artwork_url,
+		target,
+		is_active,
+		starts_at,
+		ends_at
+	) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+		COALESCE($11::jsonb, '{"type":"none"}'), COALESCE($12, TRUE),
+		NULLIF($13, '')::timestamptz, NULLIF($14, '')::timestamptz)
 	`
 
 	_, err := r.db.Exec(query,
@@ -41,6 +111,14 @@ func (r *BannerRepo) Create(req *m.BannerCreateReq) (*m.ById, error) {
 		req.ImageUrl,
 		req.LinkUrl,
 		req.OrderNum,
+		req.Label,
+		req.CtaText,
+		req.Background,
+		req.ArtworkUrl,
+		req.Target,
+		req.IsActive,
+		req.StartsAt,
+		req.EndsAt,
 	)
 
 	if err != nil {
@@ -49,17 +127,9 @@ func (r *BannerRepo) Create(req *m.BannerCreateReq) (*m.ById, error) {
 
 	return &m.ById{Id: id}, nil
 }
+
 func (r *BannerRepo) GetById(req *m.ById) (*m.BannerRes, error) {
-	query := `
-	SELECT 
-		id,
-		title,
-		description,
-		image_url,
-		link_url,
-		order_num,
-		created_at,
-		updated_at
+	query := `SELECT` + bannerAdminColumns + `
 	FROM
 		banners
 	WHERE
@@ -68,50 +138,21 @@ func (r *BannerRepo) GetById(req *m.ById) (*m.BannerRes, error) {
 		id = $1
 	`
 
-	row := r.db.QueryRow(query, req.Id)
-
-	var titleJSON []byte
-	var descriptionJSON []byte
-	var imageUrlJSON []byte
-
-	banner := m.BannerRes{}
-	err := row.Scan(
-		&banner.Id,
-		&titleJSON,
-		&descriptionJSON,
-		&imageUrlJSON,
-		&banner.LinkUrl,
-		&banner.OrderNum,
-		&banner.CreatedAt,
-		&banner.UpdatedAt,
-	)
-
-	json.Unmarshal(titleJSON, &banner.Title)
-	json.Unmarshal(descriptionJSON, &banner.Description)
-	json.Unmarshal(imageUrlJSON, &banner.ImageUrl)
-
+	banner, err := scanBannerAdmin(r.db.QueryRow(query, req.Id))
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("banner not found with id: %s", req.Id)
 	}
-
 	if err != nil {
 		return nil, fmt.Errorf("error while getting banner by id: %w", err)
 	}
 
-	return &banner, nil
+	return banner, nil
 }
+
 func (r *BannerRepo) GetAll(req *m.BannerGetListReq) (*m.PaginationResponse, *m.BannerList, error) {
 	query := `
-	SELECT 
-		COUNT(id) OVER() AS total_count,
-		id,
-		title,
-		description,
-		image_url,
-		link_url,
-		order_num,
-		created_at,
-		updated_at
+	SELECT
+		COUNT(id) OVER() AS total_count,` + bannerAdminColumns + `
 	FROM
 		banners
 	WHERE
@@ -138,35 +179,13 @@ func (r *BannerRepo) GetAll(req *m.BannerGetListReq) (*m.PaginationResponse, *m.
 	banners := m.BannerList{}
 
 	for rows.Next() {
-
-		banner := m.BannerRes{}
-
-		var titleJSON []byte
-		var descriptionJSON []byte
-		var imageUrlJSON []byte
 		var totalCount int
-
-		err := rows.Scan(
-			&totalCount,
-			&banner.Id,
-			&titleJSON,
-			&descriptionJSON,
-			&imageUrlJSON,
-			&banner.LinkUrl,
-			&banner.OrderNum,
-			&banner.CreatedAt,
-			&banner.UpdatedAt,
-		)
-
-		json.Unmarshal(titleJSON, &banner.Title)
-		json.Unmarshal(descriptionJSON, &banner.Description)
-		json.Unmarshal(imageUrlJSON, &banner.ImageUrl)
-
+		banner, err := scanBannerAdmin(rows, &totalCount)
 		if err != nil {
 			return nil, nil, fmt.Errorf("error while scanning banner row: %w", err)
 		}
 
-		banners.Banners = append(banners.Banners, &banner)
+		banners.Banners = append(banners.Banners, banner)
 		banners.Count = totalCount
 	}
 
@@ -174,6 +193,7 @@ func (r *BannerRepo) GetAll(req *m.BannerGetListReq) (*m.PaginationResponse, *m.
 
 	return &response, &banners, nil
 }
+
 func (r *BannerRepo) Update(req *m.BannerUpdateReq) (*m.Void, error) {
 	query := `
 	UPDATE banners
@@ -183,25 +203,45 @@ func (r *BannerRepo) Update(req *m.BannerUpdateReq) (*m.Void, error) {
 	var conditions []string
 	var args []interface{}
 
-	if req.Title != "" && req.Title != "string" {
-		conditions = append(conditions, " title = $"+strconv.Itoa(len(args)+1))
-		args = append(args, req.Title)
+	set := func(col, cast string, v any) {
+		conditions = append(conditions, " "+col+" = $"+strconv.Itoa(len(args)+1)+cast)
+		args = append(args, v)
 	}
 
-	conditions = append(conditions, " description = $"+strconv.Itoa(len(args)+1))
-	args = append(args, req.Description)
+	if req.Title != "" && req.Title != "string" {
+		set("title", "", req.Title)
+	}
+	set("description", "", req.Description)
+	set("image_url", "", req.ImageUrl)
+	set("link_url", "", req.LinkUrl)
+	set("order_num", "", req.OrderNum)
 
-	conditions = append(conditions, " image_url = $"+strconv.Itoa(len(args)+1))
-	args = append(args, req.ImageUrl)
-
-	conditions = append(conditions, " link_url = $"+strconv.Itoa(len(args)+1))
-	args = append(args, req.LinkUrl)
-
-	conditions = append(conditions, " order_num = $"+strconv.Itoa(len(args)+1))
-	args = append(args, req.OrderNum)
-
-	if len(conditions) == 0 {
-		return nil, fmt.Errorf("no fields to update")
+	// Yangi maydonlar faqat yuborilganda yangilanadi: eski admin panel ularni o'chirib yubormaydi.
+	if req.Label != nil {
+		set("label", "::jsonb", *req.Label)
+	}
+	if req.CtaText != nil {
+		set("cta_text", "::jsonb", *req.CtaText)
+	}
+	if req.Background != nil {
+		set("background", "::jsonb", *req.Background)
+	}
+	if req.ArtworkUrl != nil {
+		set("artwork_url", "", *req.ArtworkUrl)
+	}
+	if req.Target != nil {
+		set("target", "::jsonb", *req.Target)
+	}
+	if req.IsActive != nil {
+		set("is_active", "", *req.IsActive)
+	}
+	if req.StartsAt != nil {
+		conditions = append(conditions, " starts_at = NULLIF($"+strconv.Itoa(len(args)+1)+", '')::timestamptz")
+		args = append(args, *req.StartsAt)
+	}
+	if req.EndsAt != nil {
+		conditions = append(conditions, " ends_at = NULLIF($"+strconv.Itoa(len(args)+1)+", '')::timestamptz")
+		args = append(args, *req.EndsAt)
 	}
 
 	conditions = append(conditions, " updated_at = now()")
@@ -223,6 +263,7 @@ func (r *BannerRepo) Update(req *m.BannerUpdateReq) (*m.Void, error) {
 	}
 	return &m.Void{}, nil
 }
+
 func (r *BannerRepo) Delete(req *m.ById) (*m.Void, error) {
 	query := `
 	UPDATE banners
@@ -249,73 +290,103 @@ func (r *BannerRepo) Delete(req *m.ById) (*m.Void, error) {
 	return &m.Void{}, nil
 }
 
-func (r *BannerRepo) GetByIdMobile(req *m.ByIdMobile) (*m.BannerMobileRes, error) {
-	query := `
-	SELECT 
-		id,
-		title->> $1,
-		description->> $1,
-		image_url->> $1,
-		link_url,
-		order_num,
-		created_at,
-		updated_at
-	FROM
-		banners
-	WHERE
-		deleted_at = 0
-	AND
-		id = $2
-	`
+// bannerMobileColumns: matnlar $1 tilida. O'chirilgan kurs/dars/fanga ishora qilgan
+// target "none" ga tushiriladi, ilova "Topilmadi" ga olib bormasligi uchun.
+const bannerMobileColumns = `
+		b.id,
+		b.label->> $1,
+		b.title->> $1,
+		b.cta_text->> $1,
+		b.background,
+		b.artwork_url,
+		CASE
+			WHEN b.target->>'type' = 'course' AND NOT EXISTS (
+				SELECT 1 FROM courses c WHERE c.id::text = b.target->>'id' AND c.deleted_at = 0) THEN '{"type":"none"}'::jsonb
+			WHEN b.target->>'type' = 'lesson' AND NOT EXISTS (
+				SELECT 1 FROM lessons l WHERE l.id::text = b.target->>'id' AND l.deleted_at = 0) THEN '{"type":"none"}'::jsonb
+			WHEN b.target->>'type' IN ('subject', 'premium') AND b.target->>'id' IS NOT NULL AND NOT EXISTS (
+				SELECT 1 FROM subjects s WHERE s.id::text = b.target->>'id' AND s.deleted_at = 0) THEN
+				CASE WHEN b.target->>'type' = 'premium' THEN '{"type":"premium"}'::jsonb ELSE '{"type":"none"}'::jsonb END
+			ELSE b.target
+		END,
+		b.order_num,
+		b.description->> $1,
+		b.image_url->> $1,
+		b.link_url,
+		b.created_at,
+		b.updated_at`
 
-	row := r.db.QueryRow(query, req.Language, req.Id)
+// bannerMobileActive: faqat faol va muddati ichidagi bannerlar.
+const bannerMobileActive = `
+		b.deleted_at = 0
+	AND b.is_active
+	AND (b.starts_at IS NULL OR b.starts_at <= NOW())
+	AND (b.ends_at IS NULL OR b.ends_at > NOW())`
 
+func scanBannerMobile(row rowScanner, extra ...any) (*m.BannerMobileRes, error) {
+	var bg, target []byte
 	banner := m.BannerMobileRes{}
-	err := row.Scan(
+	dest := append(extra,
 		&banner.Id,
+		&banner.Label,
 		&banner.Title,
+		&banner.CtaText,
+		&bg,
+		&banner.ArtworkUrl,
+		&target,
+		&banner.OrderNum,
 		&banner.Description,
 		&banner.ImageUrl,
 		&banner.LinkUrl,
-		&banner.OrderNum,
 		&banner.CreatedAt,
 		&banner.UpdatedAt,
 	)
+	if err := row.Scan(dest...); err != nil {
+		return nil, err
+	}
+	if len(bg) > 0 && string(bg) != "null" {
+		banner.Background = &m.BannerBackground{}
+		_ = json.Unmarshal(bg, banner.Background)
+	}
+	// Eski bannerda fon yo'q: rasmi image turidagi fon bo'lib beriladi, shakl doim BANNER_API.md dagidek.
+	if banner.Background == nil && banner.ImageUrl != nil && *banner.ImageUrl != "" {
+		banner.Background = &m.BannerBackground{Type: "image", ImageUrl: *banner.ImageUrl}
+	}
+	banner.Target = &m.BannerTarget{Type: "none"}
+	m.UnmarshalIfSet(target, banner.Target)
+	return &banner, nil
+}
 
+func (r *BannerRepo) GetByIdMobile(req *m.ByIdMobile) (*m.BannerMobileRes, error) {
+	query := `SELECT` + bannerMobileColumns + `
+	FROM
+		banners b
+	WHERE` + bannerMobileActive + `
+	AND
+		b.id = $2
+	`
+
+	banner, err := scanBannerMobile(r.db.QueryRow(query, req.Language, req.Id))
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("banner not found with id: %s", req.Id)
 	}
-
 	if err != nil {
 		return nil, fmt.Errorf("error while getting banner by id: %w", err)
 	}
 
-	return &banner, nil
+	return banner, nil
 }
+
 func (r *BannerRepo) GetAllMobile(req *m.BannerGetListMobileReq) (*m.PaginationResponse, *m.BannerMobileList, error) {
 	query := `
-	SELECT 
-		COUNT(id) OVER() AS total_count,
-		id,
-		title->> $1,
-		description->> $1,
-		image_url->> $1,
-		link_url,
-		order_num,
-		created_at,
-		updated_at
+	SELECT
+		COUNT(b.id) OVER() AS total_count,` + bannerMobileColumns + `
 	FROM
-		banners
-	WHERE
-		deleted_at = 0
-	`
+		banners b
+	WHERE` + bannerMobileActive + `
+	ORDER BY b.order_num ASC`
 
-	var args []interface{}
-	args = append(args, req.Language)
-
-	query += " ORDER BY order_num ASC"
-
-	rows, err := r.db.Query(query, args...)
+	rows, err := r.db.Query(query, req.Language)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error while getting banner: %w", err)
 	}
@@ -324,28 +395,13 @@ func (r *BannerRepo) GetAllMobile(req *m.BannerGetListMobileReq) (*m.PaginationR
 	banners := m.BannerMobileList{}
 
 	for rows.Next() {
-
-		banner := m.BannerMobileRes{}
-
 		var totalCount int
-
-		err := rows.Scan(
-			&totalCount,
-			&banner.Id,
-			&banner.Title,
-			&banner.Description,
-			&banner.ImageUrl,
-			&banner.LinkUrl,
-			&banner.OrderNum,
-			&banner.CreatedAt,
-			&banner.UpdatedAt,
-		)
-
+		banner, err := scanBannerMobile(rows, &totalCount)
 		if err != nil {
 			return nil, nil, fmt.Errorf("error while scanning banner row: %w", err)
 		}
 
-		banners.Banners = append(banners.Banners, &banner)
+		banners.Banners = append(banners.Banners, banner)
 		banners.Count = totalCount
 	}
 

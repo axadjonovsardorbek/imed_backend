@@ -129,7 +129,7 @@ func (s *BannerService) GetAll(ctx context.Context, req *m.BannerGetListReq) (*m
 func (s *BannerService) GetAllMobile(ctx context.Context, req *m.BannerGetListMobileReq) (*m.PaginationResponse, error) {
 	version := s.getVersion()
 
-	key := fmt.Sprintf("banner:mobile:list:v%s", version)
+	key := fmt.Sprintf("banner:mobile:list:v%s:%s", version, req.Language)
 
 	if s.rdb != nil {
 		if b, err := s.rdb.Get(context.Background(), key).Bytes(); err == nil && len(b) > 0 {

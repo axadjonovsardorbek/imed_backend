@@ -135,6 +135,7 @@ p, user, /mobile/user/activity, GET
 p, user, /mobile/user/rating, GET
 p, user, /mobile/premium, GET
 p, user, /mobile/premium/order, POST
+p, user, /mobile/premium/visibility, GET
 p, user, /mobile/user/test-history, GET
 p, user, /mobile/test/:id, GET
 p, user, /mobile/test/:id/start, POST

@@ -203,13 +203,43 @@ definitions:
         example: https://t.me/support
         type: string
     type: object
+  models.BannerBackground:
+    properties:
+      angle:
+        type: integer
+      colors:
+        items:
+          type: string
+        type: array
+      image_url:
+        type: string
+      type:
+        type: string
+    type: object
   models.BannerCreateBody:
     properties:
+      artwork_url:
+        type: string
+      background:
+        $ref: '#/definitions/models.BannerBackground'
+      cta_text:
+        additionalProperties:
+          type: string
+        type: object
       description:
         additionalProperties:
           type: string
         type: object
+      ends_at:
+        example: "2026-12-31T23:59:59+05:00"
+        type: string
       image_url:
+        additionalProperties:
+          type: string
+        type: object
+      is_active:
+        type: boolean
+      label:
         additionalProperties:
           type: string
         type: object
@@ -217,6 +247,11 @@ definitions:
         type: string
       order_num:
         type: integer
+      starts_at:
+        example: "2026-12-01T00:00:00+05:00"
+        type: string
+      target:
+        $ref: '#/definitions/models.BannerTarget'
       title:
         additionalProperties:
           type: string
@@ -242,7 +277,13 @@ definitions:
     type: object
   models.BannerMobileRes:
     properties:
+      artwork_url:
+        type: string
+      background:
+        $ref: '#/definitions/models.BannerBackground'
       created_at:
+        type: string
+      cta_text:
         type: string
       description:
         type: string
@@ -250,10 +291,14 @@ definitions:
         type: string
       image_url:
         type: string
+      label:
+        type: string
       link_url:
         type: string
       order_num:
         type: integer
+      target:
+        $ref: '#/definitions/models.BannerTarget'
       title:
         type: string
       updated_at:
@@ -261,15 +306,31 @@ definitions:
     type: object
   models.BannerRes:
     properties:
+      artwork_url:
+        type: string
+      background:
+        $ref: '#/definitions/models.BannerBackground'
       created_at:
         type: string
+      cta_text:
+        additionalProperties:
+          type: string
+        type: object
       description:
         additionalProperties:
           type: string
         type: object
+      ends_at:
+        type: string
       id:
         type: string
       image_url:
+        additionalProperties:
+          type: string
+        type: object
+      is_active:
+        type: boolean
+      label:
         additionalProperties:
           type: string
         type: object
@@ -277,6 +338,10 @@ definitions:
         type: string
       order_num:
         type: integer
+      starts_at:
+        type: string
+      target:
+        $ref: '#/definitions/models.BannerTarget'
       title:
         additionalProperties:
           type: string
@@ -284,13 +349,41 @@ definitions:
       updated_at:
         type: string
     type: object
+  models.BannerTarget:
+    properties:
+      id:
+        type: string
+      page:
+        type: string
+      type:
+        type: string
+      url:
+        type: string
+    type: object
   models.BannerUpdateBody:
     properties:
+      artwork_url:
+        type: string
+      background:
+        $ref: '#/definitions/models.BannerBackground'
+      cta_text:
+        additionalProperties:
+          type: string
+        type: object
       description:
         additionalProperties:
           type: string
         type: object
+      ends_at:
+        example: "2026-12-31T23:59:59+05:00"
+        type: string
       image_url:
+        additionalProperties:
+          type: string
+        type: object
+      is_active:
+        type: boolean
+      label:
         additionalProperties:
           type: string
         type: object
@@ -298,6 +391,11 @@ definitions:
         type: string
       order_num:
         type: integer
+      starts_at:
+        example: "2026-12-01T00:00:00+05:00"
+        type: string
+      target:
+        $ref: '#/definitions/models.BannerTarget'
       title:
         additionalProperties:
           type: string
@@ -1050,6 +1148,17 @@ definitions:
         type: string
       price:
         type: integer
+    type: object
+  models.PremiumVisibilityRes:
+    properties:
+      country:
+        example: UZ
+        type: string
+      reason:
+        example: ok
+        type: string
+      show_premium:
+        type: boolean
     type: object
   models.PromoCodeCheckBody:
     properties:
@@ -2971,6 +3080,28 @@ paths:
       security:
       - BearerAuth: []
       summary: Buy premium of one subject (module) via Click
+      tags:
+      - premium
+  /mobile/premium/visibility:
+    get:
+      description: 'show_premium is true only when the request comes from UZ and the
+        last 3 logins (otp/confirm) were from UZ. With fewer than 3 logins the existing
+        ones are checked. reason: ok | foreign_ip | recent_foreign_login. Not cached:
+        depends on IP'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.PremiumVisibilityRes'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Should the app show premium offers to this user
       tags:
       - premium
   /mobile/promocode/check:

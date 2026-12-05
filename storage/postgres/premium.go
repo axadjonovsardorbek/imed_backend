@@ -329,3 +329,34 @@ func (r *PremiumRepo) SetUstoz(ctx context.Context, req *m.UstozReq) (*m.Void, e
 	}
 	return &m.Void{}, nil
 }
+
+// RecordLogin otp/confirm orqali ochilgan sessiyani yozadi (PREMIUM_VISIBILITY_API.md).
+func (r *PremiumRepo) RecordLogin(ctx context.Context, userId, ip, country string) error {
+	_, err := r.db.ExecContext(ctx,
+		`INSERT INTO user_logins (user_id, ip, country) VALUES ($1, $2, $3)`,
+		userId, ip, country)
+	if err != nil {
+		return fmt.Errorf("error while recording login: %w", err)
+	}
+	return nil
+}
+
+// RecentLoginCountries oxirgi limit ta kirishning davlat kodlari, yangisidan eskisiga.
+func (r *PremiumRepo) RecentLoginCountries(ctx context.Context, userId string, limit int) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT country FROM user_logins WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
+		userId, limit)
+	if err != nil {
+		return nil, fmt.Errorf("error while getting logins: %w", err)
+	}
+	defer rows.Close()
+	var res []string
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			return nil, err
+		}
+		res = append(res, c)
+	}
+	return res, rows.Err()
+}

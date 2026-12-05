@@ -90,3 +90,17 @@ type UstozReq struct {
 	UserId  string
 	IsUstoz bool
 }
+
+type PremiumVisibilityRes struct {
+	ShowPremium bool   `json:"show_premium"`
+	Country     string `json:"country" example:"UZ"`
+	Reason      string `json:"reason" example:"ok"`
+}
+
+const (
+	VisibilityOK                 = "ok"
+	VisibilityForeignIP          = "foreign_ip"
+	VisibilityRecentForeignLogin = "recent_foreign_login"
+	// VisibilityInsufficientHistory hozir qaytmaydi: kirishlar 3 tadan kam bo'lsa borlari tekshiriladi.
+	VisibilityInsufficientHistory = "insufficient_history"
+)

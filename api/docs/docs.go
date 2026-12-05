@@ -1389,6 +1389,37 @@ const docTemplate = `{
                 }
             }
         },
+        "/mobile/premium/visibility": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "show_premium is true only when the request comes from UZ and the last 3 logins (otp/confirm) were from UZ. With fewer than 3 logins the existing ones are checked. reason: ok | foreign_ip | recent_foreign_login. Not cached: depends on IP",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "premium"
+                ],
+                "summary": "Should the app show premium offers to this user",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.PremiumVisibilityRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/mobile/promocode/check": {
             "post": {
                 "security": [
@@ -8128,16 +8159,61 @@ const docTemplate = `{
                 }
             }
         },
+        "models.BannerBackground": {
+            "type": "object",
+            "properties": {
+                "angle": {
+                    "type": "integer"
+                },
+                "colors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "models.BannerCreateBody": {
             "type": "object",
             "properties": {
+                "artwork_url": {
+                    "type": "string"
+                },
+                "background": {
+                    "$ref": "#/definitions/models.BannerBackground"
+                },
+                "cta_text": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "description": {
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
+                "ends_at": {
+                    "type": "string",
+                    "example": "2026-12-31T23:59:59+05:00"
+                },
                 "image_url": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "label": {
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -8148,6 +8224,13 @@ const docTemplate = `{
                 },
                 "order_num": {
                     "type": "integer"
+                },
+                "starts_at": {
+                    "type": "string",
+                    "example": "2026-12-01T00:00:00+05:00"
+                },
+                "target": {
+                    "$ref": "#/definitions/models.BannerTarget"
                 },
                 "title": {
                     "type": "object",
@@ -8188,7 +8271,16 @@ const docTemplate = `{
         "models.BannerMobileRes": {
             "type": "object",
             "properties": {
+                "artwork_url": {
+                    "type": "string"
+                },
+                "background": {
+                    "$ref": "#/definitions/models.BannerBackground"
+                },
                 "created_at": {
+                    "type": "string"
+                },
+                "cta_text": {
                     "type": "string"
                 },
                 "description": {
@@ -8200,11 +8292,17 @@ const docTemplate = `{
                 "image_url": {
                     "type": "string"
                 },
+                "label": {
+                    "type": "string"
+                },
                 "link_url": {
                     "type": "string"
                 },
                 "order_num": {
                     "type": "integer"
+                },
+                "target": {
+                    "$ref": "#/definitions/models.BannerTarget"
                 },
                 "title": {
                     "type": "string"
@@ -8217,14 +8315,29 @@ const docTemplate = `{
         "models.BannerRes": {
             "type": "object",
             "properties": {
+                "artwork_url": {
+                    "type": "string"
+                },
+                "background": {
+                    "$ref": "#/definitions/models.BannerBackground"
+                },
                 "created_at": {
                     "type": "string"
+                },
+                "cta_text": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 },
                 "description": {
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "ends_at": {
+                    "type": "string"
                 },
                 "id": {
                     "type": "string"
@@ -8235,11 +8348,26 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "label": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "link_url": {
                     "type": "string"
                 },
                 "order_num": {
                     "type": "integer"
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "target": {
+                    "$ref": "#/definitions/models.BannerTarget"
                 },
                 "title": {
                     "type": "object",
@@ -8252,16 +8380,58 @@ const docTemplate = `{
                 }
             }
         },
+        "models.BannerTarget": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "page": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "models.BannerUpdateBody": {
             "type": "object",
             "properties": {
+                "artwork_url": {
+                    "type": "string"
+                },
+                "background": {
+                    "$ref": "#/definitions/models.BannerBackground"
+                },
+                "cta_text": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "description": {
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
+                "ends_at": {
+                    "type": "string",
+                    "example": "2026-12-31T23:59:59+05:00"
+                },
                 "image_url": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "label": {
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -8272,6 +8442,13 @@ const docTemplate = `{
                 },
                 "order_num": {
                     "type": "integer"
+                },
+                "starts_at": {
+                    "type": "string",
+                    "example": "2026-12-01T00:00:00+05:00"
+                },
+                "target": {
+                    "$ref": "#/definitions/models.BannerTarget"
                 },
                 "title": {
                     "type": "object",
@@ -9420,6 +9597,22 @@ const docTemplate = `{
                 },
                 "price": {
                     "type": "integer"
+                }
+            }
+        },
+        "models.PremiumVisibilityRes": {
+            "type": "object",
+            "properties": {
+                "country": {
+                    "type": "string",
+                    "example": "UZ"
+                },
+                "reason": {
+                    "type": "string",
+                    "example": "ok"
+                },
+                "show_premium": {
+                    "type": "boolean"
                 }
             }
         },
