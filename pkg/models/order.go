@@ -120,3 +120,31 @@ type OrderStatusRes struct {
 	Amount    float64 `json:"amount"`
 	PaidAt    *string `json:"paid_at"`
 }
+
+// Ilova uchun to'lov natijasi (GET /mobile/order/check).
+const (
+	PaymentPending = "pending"
+	PaymentSuccess = "success"
+	PaymentFailed  = "failed"
+)
+
+// PaymentResult buyurtma holatini ilova kutadigan uchta qiymatdan biriga aylantiradi:
+// PAID -> success, CANCELLED/EXPIRED -> failed, qolgani (NEW, RESERVED) -> pending.
+func PaymentResult(orderStatus string) string {
+	switch orderStatus {
+	case "PAID":
+		return PaymentSuccess
+	case "CANCELLED", "EXPIRED":
+		return PaymentFailed
+	default:
+		return PaymentPending
+	}
+}
+
+// OrderCheckRes status: pending | success | failed. order_status — bazadagi asl holat.
+type OrderCheckRes struct {
+	OrderId     string  `json:"order_id"`
+	Status      string  `json:"status"`
+	OrderStatus string  `json:"order_status"`
+	PaidAt      *string `json:"paid_at"`
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"imed/internal/config"
 	m "imed/pkg/models"
@@ -218,11 +219,12 @@ const ErrTariffSalesClosed = "tariff sales are closed, please update the app"
 
 // GetMyOrderStatus godoc
 // @Summary Payment status of the current user's order
-// @Description Call after returning from Click. status: NEW | RESERVED | PAID | CANCELLED | EXPIRED. PAID means the course or premium is open. 404 when the order does not exist or belongs to another user
+// @Description Call after returning from Click. status: NEW | RESERVED | PAID | CANCELLED | EXPIRED. PAID means the course or premium is open. 403 when the order belongs to another user, 404 when it does not exist
 // @Tags order
 // @Produce json
 // @Param id path string true "Order ID"
 // @Success 200 {object} models.OrderStatusRes
+// @Failure 403 {object} string "forbidden"
 // @Failure 404 {object} string "order not found"
 // @Failure 400 {object} string
 // @Security BearerAuth
@@ -233,8 +235,7 @@ func (h *Handler) GetMyOrderStatus(c *gin.Context) {
 		return
 	}
 	res, err := h.Clients.Order.GetUserOrderStatus(context.Background(), c.Param("id"), userId)
-	if errors.Is(err, postgres.ErrOrderNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"message": err.Error()})
+	if orderStatusError(c, err) {
 		return
 	}
 	if err != nil {
@@ -244,4 +245,57 @@ func (h *Handler) GetMyOrderStatus(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, res)
+}
+
+// orderStatusError 403/404 xatolarini yozadi va true qaytaradi.
+func orderStatusError(c *gin.Context, err error) bool {
+	switch {
+	case errors.Is(err, postgres.ErrOrderForbidden):
+		c.JSON(http.StatusForbidden, gin.H{"message": err.Error()})
+	case errors.Is(err, postgres.ErrOrderNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"message": err.Error()})
+	default:
+		return false
+	}
+	return true
+}
+
+// CheckOrder godoc
+// @Summary Payment result of the current user's order (app polls it)
+// @Description status: pending (NEW, RESERVED) | success (PAID) | failed (CANCELLED, EXPIRED). order_status is the raw order status. Read-only and not cached, safe to poll every 3 seconds
+// @Tags order
+// @Produce json
+// @Param order_id query string true "Order ID from POST /mobile/premium/order or POST /mobile/order"
+// @Success 200 {object} models.OrderCheckRes
+// @Failure 400 {object} string "order_id is required"
+// @Failure 403 {object} string "forbidden"
+// @Failure 404 {object} string "order not found"
+// @Security BearerAuth
+// @Router /mobile/order/check [get]
+func (h *Handler) CheckOrder(c *gin.Context) {
+	userId := claimData(c, "user_id")
+	if userId == "" {
+		return
+	}
+	orderId := strings.TrimSpace(c.Query("order_id"))
+	if orderId == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "order_id is required"})
+		return
+	}
+	res, err := h.Clients.Order.GetUserOrderStatus(context.Background(), orderId, userId)
+	if orderStatusError(c, err) {
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
+		smssender(c, err, http.StatusBadRequest)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, m.OrderCheckRes{
+		OrderId:     res.OrderId,
+		Status:      m.PaymentResult(res.Status),
+		OrderStatus: res.Status,
+		PaidAt:      res.PaidAt,
+	})
 }

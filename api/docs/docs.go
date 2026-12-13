@@ -1341,6 +1341,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/mobile/order/check": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "status: pending (NEW, RESERVED) | success (PAID) | failed (CANCELLED, EXPIRED). order_status is the raw order status. Read-only and not cached, safe to poll every 3 seconds",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "order"
+                ],
+                "summary": "Payment result of the current user's order (app polls it)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Order ID from POST /mobile/premium/order or POST /mobile/order",
+                        "name": "order_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.OrderCheckRes"
+                        }
+                    },
+                    "400": {
+                        "description": "order_id is required",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "order not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/mobile/order/{id}/status": {
             "get": {
                 "security": [
@@ -1348,7 +1400,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Call after returning from Click. status: NEW | RESERVED | PAID | CANCELLED | EXPIRED. PAID means the course or premium is open. 404 when the order does not exist or belongs to another user",
+                "description": "Call after returning from Click. status: NEW | RESERVED | PAID | CANCELLED | EXPIRED. PAID means the course or premium is open. 403 when the order belongs to another user, 404 when it does not exist",
                 "produces": [
                     "application/json"
                 ],
@@ -1374,6 +1426,12 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
                         "schema": {
                             "type": "string"
                         }
@@ -9931,6 +9989,23 @@ const docTemplate = `{
                     }
                 },
                 "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.OrderCheckRes": {
+            "type": "object",
+            "properties": {
+                "order_id": {
+                    "type": "string"
+                },
+                "order_status": {
+                    "type": "string"
+                },
+                "paid_at": {
+                    "type": "string"
+                },
+                "status": {
                     "type": "string"
                 }
             }

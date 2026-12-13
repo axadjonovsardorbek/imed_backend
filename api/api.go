@@ -366,6 +366,7 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 		order := mobile.Group("/order").Use(mid.NewAuth(enforcer, rdb), lastSeen)
 		{
 			order.POST("", h.CreateOrder)
+			order.GET("/check", h.CheckOrder)
 			order.GET("/:id/status", h.GetMyOrderStatus)
 		}
 

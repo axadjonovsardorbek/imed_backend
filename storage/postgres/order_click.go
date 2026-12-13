@@ -268,10 +268,13 @@ func (r *OrderRepo) ApplyComplete(p *m.ApplyCompleteParams) (*m.CompleteResult, 
 	return &m.CompleteResult{Error: ErrOK, ErrorNote: "Success", MerchantConfirmId: time.Now().Unix()}, nil
 }
 
-// ErrOrderNotFound order yo'q yoki boshqa foydalanuvchiniki.
-var ErrOrderNotFound = errors.New("order not found")
+var (
+	ErrOrderNotFound  = errors.New("order not found")
+	ErrOrderForbidden = errors.New("forbidden")
+)
 
-// GetUserOrderStatus faqat shu foydalanuvchining order holatini qaytaradi.
+// GetUserOrderStatus order holatini qaytaradi. Order yo'q bo'lsa ErrOrderNotFound,
+// boshqa foydalanuvchiniki bo'lsa ErrOrderForbidden (holat oshkor qilinmaydi).
 func (r *OrderRepo) GetUserOrderStatus(ctx context.Context, orderId, userId string) (*m.OrderStatusRes, error) {
 	if _, err := uuid.Parse(orderId); err != nil {
 		return nil, ErrOrderNotFound
@@ -279,17 +282,21 @@ func (r *OrderRepo) GetUserOrderStatus(ctx context.Context, orderId, userId stri
 	var (
 		res    m.OrderStatusRes
 		paidAt sql.NullTime
+		owner  sql.NullString
 	)
 	err := r.db.QueryRowContext(ctx, `
-	SELECT id::text, status::text, COALESCE(type::text, ''), amount::float8, paid_at
+	SELECT id::text, status::text, COALESCE(type::text, ''), amount::float8, paid_at, user_id::text
 	FROM orders
-	WHERE id = $1::uuid AND user_id = $2::uuid
-	`, orderId, userId).Scan(&res.OrderId, &res.Status, &res.OrderType, &res.Amount, &paidAt)
+	WHERE id = $1::uuid
+	`, orderId).Scan(&res.OrderId, &res.Status, &res.OrderType, &res.Amount, &paidAt, &owner)
 	if err == sql.ErrNoRows {
 		return nil, ErrOrderNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("error while getting order status: %w", err)
+	}
+	if !owner.Valid || owner.String != userId {
+		return nil, ErrOrderForbidden
 	}
 	if paidAt.Valid {
 		v := paidAt.Time.Format(time.RFC3339)
