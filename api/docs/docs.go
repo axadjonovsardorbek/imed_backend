@@ -1589,6 +1589,59 @@ const docTemplate = `{
                 }
             }
         },
+        "/mobile/premium/subscription": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "is_active/until also count module subscriptions (all or the subject's package) that open the subject, the same rule as GET /mobile/premium. payments: paid orders only, newest first; module is set when the payment was for a module. days_left is rounded up, 0 when expired. Ustoz: is_active true, until null, can_renew false. Renewal: POST /mobile/premium/order with the same subject_id; a paid renewal always continues from the current until",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "premium"
+                ],
+                "summary": "Subscription details of one premium subject",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Subject ID from packages of GET /mobile/premium",
+                        "name": "subject_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SubscriptionRes"
+                        }
+                    },
+                    "400": {
+                        "description": "subject_id is required",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "subscription not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/mobile/premium/visibility": {
             "get": {
                 "security": [
@@ -11308,6 +11361,70 @@ const docTemplate = `{
                 "premium_price": {
                     "description": "Yuborilmasa eski qiymat qoladi.",
                     "type": "integer"
+                }
+            }
+        },
+        "models.SubscriptionPayment": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "module": {
+                    "type": "string"
+                },
+                "months": {
+                    "type": "integer"
+                },
+                "paid_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SubscriptionRes": {
+            "type": "object",
+            "properties": {
+                "can_renew": {
+                    "type": "boolean"
+                },
+                "days_left": {
+                    "type": "integer"
+                },
+                "duration_months": {
+                    "type": "integer"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "is_ustoz": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "payments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SubscriptionPayment"
+                    }
+                },
+                "renew_price": {
+                    "type": "integer"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "string"
+                },
+                "until": {
+                    "type": "string"
                 }
             }
         },

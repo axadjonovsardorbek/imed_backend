@@ -375,6 +375,7 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 			premium.GET("", h.GetPremiumInfo)
 			premium.GET("/visibility", h.GetPremiumVisibility)
 			premium.GET("/for-course", h.GetPremiumForCourse)
+			premium.GET("/subscription", h.GetPremiumSubscription)
 			premium.POST("/order", h.CreatePremiumOrder)
 		}
 

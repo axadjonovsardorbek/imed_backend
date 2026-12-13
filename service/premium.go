@@ -144,3 +144,8 @@ func (s *PremiumService) ForCourse(ctx context.Context, userId, courseId, lang s
 	}
 	return res, nil
 }
+
+// Subscription keshsiz: to'lovdan keyin darhol yangi muddat ko'rinishi kerak.
+func (s *PremiumService) Subscription(ctx context.Context, userId, subjectId, lang string) (*m.SubscriptionRes, error) {
+	return s.storage.PremiumS.Subscription(ctx, userId, subjectId, lang)
+}

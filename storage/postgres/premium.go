@@ -20,6 +20,7 @@ var (
 	ErrInvalidSubject       = errors.New("subject_id is required")
 	ErrInvalidModule        = errors.New("module must be one of: fundamental, preclinical, clinical, all")
 	ErrCourseNotFound       = errors.New("course not found")
+	ErrSubscriptionNotFound = errors.New("subscription not found")
 )
 
 type PremiumRepo struct {
@@ -279,7 +280,7 @@ func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (
 	  AND CASE WHEN $4::uuid IS NULL THEN subject_id IS NULL AND package = $5 ELSE subject_id = $4::uuid END
 	  AND COALESCE(promo_id::text, '') = $2
 	  AND course_amount = $3
-	  AND status IN ('NEW', 'EXPIRED')
+	  AND status = 'NEW'
 	  AND created_at >= now() - interval '1 days'
 	ORDER BY created_at DESC
 	LIMIT 1
@@ -504,4 +505,95 @@ func (r *PremiumRepo) CourseSubject(ctx context.Context, courseId string) (strin
 		return "", fmt.Errorf("error while getting course subject: %w", err)
 	}
 	return subjectId.String, nil
+}
+
+// subscriptionMatchSQL shu fanni ochadigan obuna: fanning o'zi yoki modul ('all' / fan paketi).
+// GET /mobile/premium dagi qoida bilan bir xil.
+const subscriptionMatchSQL = `(us.subject_id = sb.id OR (us.subject_id IS NULL AND us.package IN ('all', sb.package)))`
+
+// Subscription fan bo'yicha obuna tafsiloti. Obuna ham, ustozlik ham bo'lmasa ErrSubscriptionNotFound.
+func (r *PremiumRepo) Subscription(ctx context.Context, userId, subjectId, lang string) (*m.SubscriptionRes, error) {
+	if _, err := uuid.Parse(subjectId); err != nil {
+		return nil, ErrSubscriptionNotFound
+	}
+	var (
+		res            = m.SubscriptionRes{SubjectId: subjectId, Payments: []m.SubscriptionPayment{}}
+		started, until sql.NullTime
+		subs           int
+	)
+	err := r.db.QueryRowContext(ctx, `
+	SELECT
+		sb.name->>$3,
+		sb.premium_price,
+		sb.premium_duration_months,
+		COALESCE((SELECT u.is_ustoz FROM users u WHERE u.id = $1), false),
+		(SELECT COUNT(*) FROM user_subscriptions us WHERE us.user_id = $1 AND `+subscriptionMatchSQL+`),
+		(SELECT MIN(us.started_at) FROM user_subscriptions us WHERE us.user_id = $1 AND `+subscriptionMatchSQL+`),
+		(SELECT MAX(us.ended_at) FROM user_subscriptions us WHERE us.user_id = $1 AND `+subscriptionMatchSQL+`)
+	FROM subjects sb
+	WHERE sb.id = $2 AND sb.deleted_at = 0
+	`, userId, subjectId, lang).Scan(&res.Name, &res.RenewPrice, &res.DurationMonths, &res.IsUstoz, &subs, &started, &until)
+	if err == sql.ErrNoRows {
+		return nil, ErrSubscriptionNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("error while getting subscription: %w", err)
+	}
+	if subs == 0 && !res.IsUstoz {
+		return nil, ErrSubscriptionNotFound
+	}
+	if res.DurationMonths <= 0 {
+		res.DurationMonths = 1
+	}
+	res.CanRenew = res.RenewPrice > 0
+	now := time.Now()
+	if started.Valid {
+		v := started.Time.UTC().Format(time.RFC3339)
+		res.StartedAt = &v
+	}
+	if until.Valid {
+		v := until.Time.UTC().Format(time.RFC3339)
+		res.Until = &v
+		if left := until.Time.Sub(now); left > 0 {
+			res.IsActive = true
+			res.DaysLeft = int((left + 24*time.Hour - time.Nanosecond) / (24 * time.Hour))
+		}
+	}
+	if res.IsUstoz {
+		// Ustozga hammasi obunasiz ochiq: muddat yo'q, uzaytirish kerak emas.
+		res.IsActive = true
+		res.CanRenew = false
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+	SELECT o.id::text, o.paid_at, o.amount::float8, COALESCE(o.duration, 0), CASE WHEN us.subject_id IS NULL THEN us.package END
+	FROM user_subscriptions us
+	JOIN subjects sb ON sb.id = $2
+	JOIN orders o ON o.id = us.order_id AND o.status = 'PAID'
+	WHERE us.user_id = $1 AND `+subscriptionMatchSQL+`
+	ORDER BY o.paid_at DESC NULLS LAST
+	`, userId, subjectId)
+	if err != nil {
+		return nil, fmt.Errorf("error while getting subscription payments: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			p      = m.SubscriptionPayment{Status: m.PaymentSuccess}
+			paidAt sql.NullTime
+			module sql.NullString
+		)
+		if err := rows.Scan(&p.Id, &paidAt, &p.Amount, &p.Months, &module); err != nil {
+			return nil, err
+		}
+		if paidAt.Valid {
+			v := paidAt.Time.UTC().Format(time.RFC3339)
+			p.PaidAt = &v
+		}
+		if module.Valid {
+			p.Module = &module.String
+		}
+		res.Payments = append(res.Payments, p)
+	}
+	return &res, rows.Err()
 }

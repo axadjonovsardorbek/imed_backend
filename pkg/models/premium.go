@@ -152,3 +152,29 @@ type PremiumForCourseRes struct {
 	Price     *int    `json:"price,omitempty"`
 	IsActive  *bool   `json:"is_active,omitempty"`
 }
+
+// SubscriptionPayment obunaga olib kelgan to'langan buyurtma. Module modul obunasi
+// (fundamental | preclinical | clinical | all) bo'lsa beriladi, fanning o'zi uchun bo'sh.
+type SubscriptionPayment struct {
+	Id     string  `json:"id"`
+	PaidAt *string `json:"paid_at"`
+	Amount float64 `json:"amount"`
+	Months int     `json:"months"`
+	Status string  `json:"status"`
+	Module *string `json:"module,omitempty"`
+}
+
+// SubscriptionRes bitta premium fan bo'yicha obuna tafsiloti (GET /mobile/premium/subscription).
+type SubscriptionRes struct {
+	SubjectId      string                `json:"subject_id"`
+	Name           *string               `json:"name"`
+	IsActive       bool                  `json:"is_active"`
+	IsUstoz        bool                  `json:"is_ustoz"`
+	StartedAt      *string               `json:"started_at"`
+	Until          *string               `json:"until"`
+	DaysLeft       int                   `json:"days_left"`
+	DurationMonths int                   `json:"duration_months"`
+	RenewPrice     int                   `json:"renew_price"`
+	CanRenew       bool                  `json:"can_renew"`
+	Payments       []SubscriptionPayment `json:"payments"`
+}

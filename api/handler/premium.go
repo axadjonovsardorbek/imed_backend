@@ -123,6 +123,42 @@ func (h *Handler) SetUserUstoz(c *gin.Context) {
 	c.JSON(200, gin.H{"message": "ustoz updated successfully"})
 }
 
+// GetPremiumSubscription godoc
+// @Summary Subscription details of one premium subject
+// @Description is_active/until also count module subscriptions (all or the subject's package) that open the subject, the same rule as GET /mobile/premium. payments: paid orders only, newest first; module is set when the payment was for a module. days_left is rounded up, 0 when expired. Ustoz: is_active true, until null, can_renew false. Renewal: POST /mobile/premium/order with the same subject_id; a paid renewal always continues from the current until
+// @Tags premium
+// @Produce json
+// @Param subject_id query string true "Subject ID from packages of GET /mobile/premium"
+// @Param Accept-Language header string false "Language (uz|ru|en)" default(uz)
+// @Success 200 {object} models.SubscriptionRes
+// @Failure 400 {object} string "subject_id is required"
+// @Failure 404 {object} string "subscription not found"
+// @Security BearerAuth
+// @Router /mobile/premium/subscription [get]
+func (h *Handler) GetPremiumSubscription(c *gin.Context) {
+	userId := claimData(c, "user_id")
+	if userId == "" {
+		return
+	}
+	subjectId := strings.TrimSpace(c.Query("subject_id"))
+	if subjectId == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "subject_id is required"})
+		return
+	}
+	res, err := h.Clients.Premium.Subscription(context.Background(), userId, subjectId, getLanguage(c))
+	if errors.Is(err, postgres.ErrSubscriptionNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"message": err.Error()})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
+		smssender(c, err, http.StatusBadRequest)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, res)
+}
+
 // GetPremiumForCourse godoc
 // @Summary Which premium package contains the course
 // @Description subject_id matches a card in packages of GET /mobile/premium. subject_id is null when the course is in no package (free or sold separately)

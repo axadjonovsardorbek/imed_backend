@@ -1927,6 +1927,48 @@ definitions:
         description: Yuborilmasa eski qiymat qoladi.
         type: integer
     type: object
+  models.SubscriptionPayment:
+    properties:
+      amount:
+        type: number
+      id:
+        type: string
+      module:
+        type: string
+      months:
+        type: integer
+      paid_at:
+        type: string
+      status:
+        type: string
+    type: object
+  models.SubscriptionRes:
+    properties:
+      can_renew:
+        type: boolean
+      days_left:
+        type: integer
+      duration_months:
+        type: integer
+      is_active:
+        type: boolean
+      is_ustoz:
+        type: boolean
+      name:
+        type: string
+      payments:
+        items:
+          $ref: '#/definitions/models.SubscriptionPayment'
+        type: array
+      renew_price:
+        type: integer
+      started_at:
+        type: string
+      subject_id:
+        type: string
+      until:
+        type: string
+    type: object
   models.TariffCreateReq:
     properties:
       description:
@@ -3520,6 +3562,45 @@ paths:
       security:
       - BearerAuth: []
       summary: Buy premium of one subject or one module via Click
+      tags:
+      - premium
+  /mobile/premium/subscription:
+    get:
+      description: 'is_active/until also count module subscriptions (all or the subject''s
+        package) that open the subject, the same rule as GET /mobile/premium. payments:
+        paid orders only, newest first; module is set when the payment was for a module.
+        days_left is rounded up, 0 when expired. Ustoz: is_active true, until null,
+        can_renew false. Renewal: POST /mobile/premium/order with the same subject_id;
+        a paid renewal always continues from the current until'
+      parameters:
+      - description: Subject ID from packages of GET /mobile/premium
+        in: query
+        name: subject_id
+        required: true
+        type: string
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SubscriptionRes'
+        "400":
+          description: subject_id is required
+          schema:
+            type: string
+        "404":
+          description: subscription not found
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Subscription details of one premium subject
       tags:
       - premium
   /mobile/premium/visibility:
