@@ -174,5 +174,30 @@ func (s *NotificationService) UserNotifications(ctx context.Context, req *m.Noti
 }
 
 func (s *NotificationService) MarkAsRead(ctx context.Context, req *m.NotificationMarkReadReq) (*m.Void, error) {
-	return s.storage.NotificationS.MarkAsRead(req)
+	res, err := s.storage.NotificationS.MarkAsRead(req)
+	if err != nil {
+		return nil, err
+	}
+	s.bumpVersion()
+	return res, nil
+}
+
+// MarkAllAsRead foydalanuvchining barcha bildirishnomalarini o'qilgan qiladi va
+// nechtasi o'zgarganini qaytaradi.
+func (s *NotificationService) MarkAllAsRead(ctx context.Context, userId string) (int64, error) {
+	n, err := s.storage.NotificationS.MarkAllAsRead(userId)
+	if err != nil {
+		return 0, err
+	}
+	if n > 0 {
+		s.bumpVersion()
+	}
+	return n, nil
+}
+
+// bumpVersion foydalanuvchi ro'yxati keshini eskirtiradi (is_read o'zgarganda).
+func (s *NotificationService) bumpVersion() {
+	if s.rdb != nil {
+		_ = s.rdb.Incr(context.Background(), "notification:version").Err()
+	}
 }

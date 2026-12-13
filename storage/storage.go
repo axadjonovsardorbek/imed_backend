@@ -132,6 +132,7 @@ type NotificationI interface {
 	Delete(req *m.ById) (*m.Void, error)
 	UserNotifications(req *m.NotificationGetListReq) (*m.PaginationResponse, *m.UserNotificationList, error)
 	MarkAsRead(req *m.NotificationMarkReadReq) (*m.Void, error)
+	MarkAllAsRead(userId string) (int64, error)
 }
 
 type FaqI interface {

@@ -85,6 +85,7 @@ p, admin, /web/notification/:id, GET
 p, admin, /web/notification/:id/update, PUT
 p, admin, /web/notification/:id/delete, DELETE
 p, admin, /web/notification/:id/read, PUT
+p, admin, /web/notification/read-all, PUT
 p, admin, /web/notification/user, GET
 p, admin, /web/about, POST
 p, admin, /web/about, GET
@@ -166,6 +167,7 @@ p, user, /mobile/source/:id, GET
 p, user, /mobile/subject, GET
 p, user, /mobile/subject/:id, GET
 p, user, /mobile/notification/:id/read, PUT
+p, user, /mobile/notification/read-all, PUT
 p, user, /mobile/notification/user, GET
 p, user, /mobile/about, GET
 p, user, /mobile/about/:id, GET

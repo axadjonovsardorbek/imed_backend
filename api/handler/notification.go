@@ -281,6 +281,30 @@ func (h *Handler) GetAllUserNotifications(c *gin.Context) {
 	c.JSON(200, data)
 }
 
+// ReadAllNotifications godoc
+// @Summary Mark all notifications of the current user as read
+// @Description Sets is_read=true on every unread notification of the user. updated: how many changed
+// @Tags notification
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} string "notifications read"
+// @Failure 400 {object} string "Server error"
+// @Router /mobile/notification/read-all [put]
+func (h *Handler) ReadAllNotifications(c *gin.Context) {
+	userId := claimData(c, "user_id")
+	if userId == "" {
+		return
+	}
+	n, err := h.Clients.Notification.MarkAllAsRead(context.Background(), userId)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
+		slog.Error("Error marking all notifications as read", "err", err)
+		smssender(c, err, http.StatusBadRequest)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "notifications read", "updated": n})
+}
+
 // Read godoc
 // @Summary Read notification
 // @Description Read notification

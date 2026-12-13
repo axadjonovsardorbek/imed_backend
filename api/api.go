@@ -220,6 +220,7 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 			notification.PUT("/:id/update", h.UpdateNotification)
 			notification.DELETE("/:id/delete", h.DeleteNotification)
 			notification.PUT("/:id/read", h.ReadNotification)
+			notification.PUT("/read-all", h.ReadAllNotifications)
 			notification.GET("/user", h.GetAllUserNotifications)
 		}
 
@@ -352,6 +353,7 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 		notification := mobile.Group("/notification").Use(mid.NewAuth(enforcer, rdb), lastSeen)
 		{
 			notification.PUT("/:id/read", h.ReadNotification)
+			notification.PUT("/read-all", h.ReadAllNotifications)
 			notification.GET("/user", h.GetAllUserNotifications)
 		}
 

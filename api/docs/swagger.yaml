@@ -3223,6 +3223,26 @@ paths:
       summary: Read notification
       tags:
       - notification
+  /mobile/notification/read-all:
+    put:
+      description: 'Sets is_read=true on every unread notification of the user. updated:
+        how many changed'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: notifications read
+          schema:
+            type: string
+        "400":
+          description: Server error
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Mark all notifications of the current user as read
+      tags:
+      - notification
   /mobile/notification/user:
     get:
       consumes:

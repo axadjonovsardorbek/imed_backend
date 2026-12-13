@@ -434,3 +434,19 @@ func (r *NotificationRepo) MarkAsRead(req *m.NotificationMarkReadReq) (*m.Void, 
 
 	return &m.Void{}, nil
 }
+
+// MarkAllAsRead foydalanuvchining barcha o'qilmagan bildirishnomalarini o'qilgan qiladi.
+func (r *NotificationRepo) MarkAllAsRead(userId string) (int64, error) {
+	res, err := r.db.Exec(`
+	UPDATE user_notifications
+	SET
+		is_read = true,
+		updated_at = now()
+	WHERE user_id = $1 AND is_read IS DISTINCT FROM true
+	`, userId)
+	if err != nil {
+		return 0, fmt.Errorf("error while marking all notifications as read: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}

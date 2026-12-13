@@ -1137,6 +1137,37 @@
                 }
             }
         },
+        "/mobile/notification/read-all": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sets is_read=true on every unread notification of the user. updated: how many changed",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notification"
+                ],
+                "summary": "Mark all notifications of the current user as read",
+                "responses": {
+                    "200": {
+                        "description": "notifications read",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Server error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/mobile/notification/user": {
             "get": {
                 "security": [
