@@ -719,3 +719,108 @@ func (r *TestRepo) CountTakenTests(ctx context.Context, userId string) (int, err
 	}
 	return n, nil
 }
+
+// ListMobile foydalanuvchiga ochiq darslardagi testlar (kirish qoidasi lessonAccessSQL bilan bir xil).
+// Avval tugatilmagan darslar, keyin kurs, modul, dars va test tartibi bo'yicha.
+func (r *TestRepo) ListMobile(ctx context.Context, req *m.TestListMobileReq) (*m.PaginationResponse, error) {
+	const base = `
+	WITH open_courses AS MATERIALIZED (
+		SELECT c.id
+		FROM courses c
+		LEFT JOIN subjects sb ON sb.id = c.subject_id
+		WHERE c.deleted_at = 0
+		  AND ($2 = '' OR c.id::text = $2)
+		  AND ($3 = '' OR c.subject_id::text = $3)
+		  AND (
+			EXISTS (SELECT 1 FROM users u WHERE u.id = $1 AND u.is_ustoz)
+			OR EXISTS (
+				SELECT 1 FROM user_courses uc
+				WHERE uc.user_id = $1 AND uc.course_id = c.id AND uc.deleted_at = 0
+				  AND uc.started_at <= NOW()
+				  AND (uc.ended_at IS NULL OR uc.ended_at > NOW())
+			)
+			OR (sb.id IS NOT NULL AND EXISTS (
+				SELECT 1 FROM user_subscriptions us
+				WHERE us.user_id = $1 AND us.started_at <= NOW() AND us.ended_at > NOW()
+				  AND (us.subject_id = sb.id OR (us.subject_id IS NULL AND us.package IN ('all', sb.package)))
+			))
+		  )
+	),
+	qc AS MATERIALIZED (
+		SELECT test_id, COUNT(*) AS cnt FROM test_questions WHERE deleted_at = 0 GROUP BY test_id
+	),
+	done AS MATERIALIZED (
+		SELECT lesson_id FROM user_lessons WHERE user_id = $1 AND is_completed = TRUE
+	),
+	rows AS MATERIALIZED (
+		SELECT
+			t.id, t.title, t.time_limit_sec, t.order_num AS t_order, t.created_at AS t_created,
+			qc.cnt AS question_count,
+			l.id AS lesson_id, l.name AS lesson_name, l.order_num AS l_order,
+			c.id AS course_id, c.name AS course_name, c.order_num AS c_order,
+			md.order_num AS m_order,
+			(l.id IN (SELECT lesson_id FROM done)) AS is_completed
+		FROM tests t
+		JOIN qc ON qc.test_id = t.id
+		JOIN lessons l ON l.id = t.lesson_id AND l.deleted_at = 0
+		JOIN modules md ON md.id = l.module_id AND md.deleted_at = 0
+		JOIN courses c ON c.id = md.course_id AND c.deleted_at = 0
+		WHERE t.deleted_at = 0
+		  AND ($2 = '' OR c.id::text = $2)
+		  AND ($3 = '' OR c.subject_id::text = $3)
+		  AND (COALESCE(l.is_public, FALSE) OR c.id IN (SELECT id FROM open_courses))
+	)`
+	filter := ""
+	if req.OnlyUnfinished {
+		filter = " WHERE NOT is_completed"
+	}
+
+	var total int
+	if err := r.db.QueryRowContext(ctx, base+`SELECT COUNT(*) FROM rows`+filter,
+		req.UserId, req.CourseId, req.SubjectId).Scan(&total); err != nil {
+		return nil, fmt.Errorf("error while counting tests: %w", err)
+	}
+
+	list := []m.TestListItemMobile{}
+	if total > 0 {
+		rows, err := r.db.QueryContext(ctx, base+`
+		SELECT
+			r.id, COALESCE(r.title->>$4, r.title->>'uz', ''),
+			r.lesson_id, COALESCE(r.lesson_name->>$4, r.lesson_name->>'uz', ''),
+			r.course_id, COALESCE(r.course_name->>$4, r.course_name->>'uz', ''),
+			r.question_count,
+			r.time_limit_sec,
+			a.best, a.last, COALESCE(a.cnt, 0),
+			r.is_completed
+		FROM rows r
+		LEFT JOIN LATERAL (
+			SELECT
+				MAX(percent)::float8 AS best,
+				(ARRAY_AGG(percent::float8 ORDER BY finished_at DESC))[1] AS last,
+				COUNT(*) AS cnt
+			FROM user_test_attempts
+			WHERE test_id = r.id AND user_id = $1 AND finished_at IS NOT NULL
+		) a ON TRUE`+filter+`
+		ORDER BY r.is_completed, r.c_order, r.course_id, r.m_order, r.l_order, r.lesson_id, r.t_order, r.t_created
+		LIMIT $5 OFFSET $6`,
+			req.UserId, req.CourseId, req.SubjectId, req.Language, req.Filter.Limit, req.Filter.Page)
+		if err != nil {
+			return nil, fmt.Errorf("error while listing tests: %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var t m.TestListItemMobile
+			if err := rows.Scan(&t.Id, &t.Title, &t.LessonId, &t.LessonName, &t.CourseId, &t.CourseName,
+				&t.QuestionCount, &t.TimeLimitSec, &t.BestPercent, &t.LastPercent, &t.AttemptCount, &t.IsCompleted); err != nil {
+				return nil, err
+			}
+			list = append(list, t)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+
+	res := m.NewPaginationResponse(req.Filter, total, list)
+	return &res, nil
+}

@@ -215,6 +215,7 @@ type TestI interface {
 	Answer(ctx context.Context, req *m.TestAnswerReq) (*m.TestAnswerRes, error)
 	Finish(ctx context.Context, req *m.TestAttemptReq) (*m.TestFinishRes, error)
 	History(ctx context.Context, req *m.TestHistoryReq) (*m.TestHistoryRes, error)
+	ListMobile(ctx context.Context, req *m.TestListMobileReq) (*m.PaginationResponse, error)
 	CountTakenTests(ctx context.Context, userId string) (int, error)
 	CheckAccess(ctx context.Context, testId, userId string) error
 }

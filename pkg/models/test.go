@@ -195,3 +195,28 @@ type TestHistoryRes struct {
 	Summary TestHistorySummary `json:"summary"`
 	PaginationResponse
 }
+
+type TestListMobileReq struct {
+	UserId         string
+	Language       string
+	CourseId       string
+	SubjectId      string
+	OnlyUnfinished bool
+	Filter         Pagination
+}
+
+// TestListItemMobile Testlar tabidagi bitta qator. Maydonlar dars javobidagi quizzes[] bilan mos.
+type TestListItemMobile struct {
+	Id            string   `json:"id"`
+	Title         string   `json:"title"`
+	LessonId      string   `json:"lesson_id"`
+	LessonName    string   `json:"lesson_name"`
+	CourseId      string   `json:"course_id"`
+	CourseName    string   `json:"course_name"`
+	QuestionCount int      `json:"question_count"`
+	TimeLimitSec  *int     `json:"time_limit_sec"`
+	BestPercent   *float64 `json:"best_percent"`
+	LastPercent   *float64 `json:"last_percent"`
+	AttemptCount  int      `json:"attempt_count"`
+	IsCompleted   bool     `json:"is_completed"`
+}

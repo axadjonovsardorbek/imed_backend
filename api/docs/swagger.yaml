@@ -1156,6 +1156,22 @@ definitions:
       until:
         type: string
     type: object
+  models.PaginationResponse:
+    properties:
+      data: {}
+      has_next:
+        type: boolean
+      has_previous:
+        type: boolean
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
   models.PremiumForCourseRes:
     properties:
       course_id:
@@ -2141,6 +2157,33 @@ definitions:
         items:
           $ref: '#/definitions/models.TestRes'
         type: array
+    type: object
+  models.TestListItemMobile:
+    properties:
+      attempt_count:
+        type: integer
+      best_percent:
+        type: number
+      course_id:
+        type: string
+      course_name:
+        type: string
+      id:
+        type: string
+      is_completed:
+        type: boolean
+      last_percent:
+        type: number
+      lesson_id:
+        type: string
+      lesson_name:
+        type: string
+      question_count:
+        type: integer
+      time_limit_sec:
+        type: integer
+      title:
+        type: string
     type: object
   models.TestMobileRes:
     properties:
@@ -3965,6 +4008,53 @@ paths:
       security:
       - BearerAuth: []
       summary: Finish test attempt
+      tags:
+      - test
+  /mobile/test/list:
+    get:
+      parameters:
+      - description: Limit (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page (from 1)
+        in: query
+        name: page
+        type: integer
+      - description: Course id
+        in: query
+        name: course_id
+        type: string
+      - description: Subject id
+        in: query
+        name: subject_id
+        type: string
+      - description: Only unfinished lessons
+        in: query
+        name: only_unfinished
+        type: boolean
+      - description: uz | ru | en
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/models.PaginationResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/models.TestListItemMobile'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Tests from lessons open to the user (Tests tab); unfinished lessons
+        first
       tags:
       - test
   /mobile/user/activity:

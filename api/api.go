@@ -382,6 +382,7 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 
 		test := mobile.Group("/test").Use(mid.NewAuth(enforcer, rdb), lastSeen)
 		{
+			test.GET("/list", h.GetMobileTestList)
 			test.GET("/:id", h.GetByIdMobileTest)
 			test.POST("/:id/start", h.StartTest)
 			test.POST("/attempt/:id/answer", h.AnswerTest)

@@ -222,3 +222,6 @@ func (s *TestService) Finish(ctx context.Context, req *m.TestAttemptReq) (*m.Tes
 func (s *TestService) History(ctx context.Context, req *m.TestHistoryReq) (*m.TestHistoryRes, error) {
 	return s.storage.TestS.History(ctx, req)
 }
+func (s *TestService) ListMobile(ctx context.Context, req *m.TestListMobileReq) (*m.PaginationResponse, error) {
+	return s.storage.TestS.ListMobile(ctx, req)
+}

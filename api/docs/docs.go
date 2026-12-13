@@ -2127,6 +2127,83 @@ const docTemplate = `{
                 }
             }
         },
+        "/mobile/test/list": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "test"
+                ],
+                "summary": "Tests from lessons open to the user (Tests tab); unfinished lessons first",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Limit (default 20, max 100)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page (from 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Course id",
+                        "name": "course_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Subject id",
+                        "name": "subject_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only unfinished lessons",
+                        "name": "only_unfinished",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "uz | ru | en",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/models.PaginationResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/models.TestListItemMobile"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/mobile/test/{id}": {
             "get": {
                 "security": [
@@ -10254,6 +10331,30 @@ const docTemplate = `{
                 }
             }
         },
+        "models.PaginationResponse": {
+            "type": "object",
+            "properties": {
+                "data": {},
+                "has_next": {
+                    "type": "boolean"
+                },
+                "has_previous": {
+                    "type": "boolean"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "total_pages": {
+                    "type": "integer"
+                }
+            }
+        },
         "models.PremiumForCourseRes": {
             "type": "object",
             "properties": {
@@ -11738,6 +11839,47 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/models.TestRes"
                     }
+                }
+            }
+        },
+        "models.TestListItemMobile": {
+            "type": "object",
+            "properties": {
+                "attempt_count": {
+                    "type": "integer"
+                },
+                "best_percent": {
+                    "type": "number"
+                },
+                "course_id": {
+                    "type": "string"
+                },
+                "course_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "is_completed": {
+                    "type": "boolean"
+                },
+                "last_percent": {
+                    "type": "number"
+                },
+                "lesson_id": {
+                    "type": "string"
+                },
+                "lesson_name": {
+                    "type": "string"
+                },
+                "question_count": {
+                    "type": "integer"
+                },
+                "time_limit_sec": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
                 }
             }
         },

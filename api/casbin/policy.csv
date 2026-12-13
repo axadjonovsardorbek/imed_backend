@@ -143,6 +143,7 @@ p, user, /mobile/premium/for-course, GET
 p, user, /mobile/premium/subscription, GET
 p, user, /mobile/search, GET
 p, user, /mobile/user/test-history, GET
+p, user, /mobile/test/list, GET
 p, user, /mobile/test/:id, GET
 p, user, /mobile/test/:id/start, POST
 p, user, /mobile/test/attempt/:id/answer, POST

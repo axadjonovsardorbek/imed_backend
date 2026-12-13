@@ -434,3 +434,47 @@ func (h *Handler) GetTestHistory(c *gin.Context) {
 	}
 	c.JSON(200, res)
 }
+
+// GetMobileTestList godoc
+// @Summary Tests from lessons open to the user (Tests tab); unfinished lessons first
+// @Tags test
+// @Produce json
+// @Param limit query int false "Limit (default 20, max 100)"
+// @Param page query int false "Page (from 1)"
+// @Param course_id query string false "Course id"
+// @Param subject_id query string false "Subject id"
+// @Param only_unfinished query bool false "Only unfinished lessons"
+// @Param Accept-Language header string false "uz | ru | en"
+// @Success 200 {object} models.PaginationResponse{data=[]models.TestListItemMobile}
+// @Security BearerAuth
+// @Router /mobile/test/list [get]
+func (h *Handler) GetMobileTestList(c *gin.Context) {
+	userId := claimData(c, "user_id")
+	if userId == "" {
+		return
+	}
+	limit := c.Query("limit")
+	if limit == "" {
+		limit = "20"
+	}
+	filter := m.ParsePagination(limit, c.Query("page"))
+	if filter.Limit <= 0 || filter.Limit > 100 {
+		filter.Limit = 20
+	}
+	if filter.Page < 0 {
+		filter.Page = 0
+	}
+	res, err := h.Clients.Test.ListMobile(context.Background(), &m.TestListMobileReq{
+		UserId:         userId,
+		Language:       getLanguage(c),
+		CourseId:       c.Query("course_id"),
+		SubjectId:      c.Query("subject_id"),
+		OnlyUnfinished: c.Query("only_unfinished") == "true",
+		Filter:         filter,
+	})
+	if err != nil {
+		testError(c, err)
+		return
+	}
+	c.JSON(200, res)
+}
