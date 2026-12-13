@@ -3,10 +3,14 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
+
 	"fmt"
 	m "imed/pkg/models"
 	"log/slog"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -262,4 +266,34 @@ func (r *OrderRepo) ApplyComplete(p *m.ApplyCompleteParams) (*m.CompleteResult, 
 	}
 
 	return &m.CompleteResult{Error: ErrOK, ErrorNote: "Success", MerchantConfirmId: time.Now().Unix()}, nil
+}
+
+// ErrOrderNotFound order yo'q yoki boshqa foydalanuvchiniki.
+var ErrOrderNotFound = errors.New("order not found")
+
+// GetUserOrderStatus faqat shu foydalanuvchining order holatini qaytaradi.
+func (r *OrderRepo) GetUserOrderStatus(ctx context.Context, orderId, userId string) (*m.OrderStatusRes, error) {
+	if _, err := uuid.Parse(orderId); err != nil {
+		return nil, ErrOrderNotFound
+	}
+	var (
+		res    m.OrderStatusRes
+		paidAt sql.NullTime
+	)
+	err := r.db.QueryRowContext(ctx, `
+	SELECT id::text, status::text, COALESCE(type::text, ''), amount::float8, paid_at
+	FROM orders
+	WHERE id = $1::uuid AND user_id = $2::uuid
+	`, orderId, userId).Scan(&res.OrderId, &res.Status, &res.OrderType, &res.Amount, &paidAt)
+	if err == sql.ErrNoRows {
+		return nil, ErrOrderNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("error while getting order status: %w", err)
+	}
+	if paidAt.Valid {
+		v := paidAt.Time.Format(time.RFC3339)
+		res.PaidAt = &v
+	}
+	return &res, nil
 }

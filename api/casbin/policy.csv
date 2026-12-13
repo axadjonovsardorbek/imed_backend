@@ -175,6 +175,7 @@ p, user, /mobile/about/:id, GET
 p, user, /mobile/faq, GET
 p, user, /mobile/faq/:id, GET
 p, user, /mobile/order, POST
+p, user, /mobile/order/:id/status, GET
 p, user, /mobile/tariff, GET
 p, user, /mobile/tariff/:id, GET
 p, user, /mobile/promocode/check, POST

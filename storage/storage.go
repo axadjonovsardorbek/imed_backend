@@ -177,6 +177,7 @@ type OrderI interface {
 	GetById(req *m.ById) (*m.OrderStatisticRes, error)
 	GetAll(req *m.OrderGetListReq) (*m.PaginationResponse, *m.OrderList, error)
 	GetPayURL(req *m.ById) (*m.PayURLRes, error)
+	GetUserOrderStatus(ctx context.Context, orderId, userId string) (*m.OrderStatusRes, error)
 
 	// Click callbacks uchun
 	ApplyPrepare(req *m.ApplyPrepareParams) (*m.PrepareResult, error)

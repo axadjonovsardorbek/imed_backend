@@ -2,11 +2,13 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
 	"imed/internal/config"
 	m "imed/pkg/models"
+	"imed/storage/postgres"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/exp/slog"
@@ -213,3 +215,33 @@ func (h *Handler) GetAllOrders(c *gin.Context) {
 
 // ErrTariffSalesClosed eski ilova versiyasi tarif bo'yicha to'lov so'raganda qaytadi (T-11).
 const ErrTariffSalesClosed = "tariff sales are closed, please update the app"
+
+// GetMyOrderStatus godoc
+// @Summary Payment status of the current user's order
+// @Description Call after returning from Click. status: NEW | RESERVED | PAID | CANCELLED | EXPIRED. PAID means the course or premium is open. 404 when the order does not exist or belongs to another user
+// @Tags order
+// @Produce json
+// @Param id path string true "Order ID"
+// @Success 200 {object} models.OrderStatusRes
+// @Failure 404 {object} string "order not found"
+// @Failure 400 {object} string
+// @Security BearerAuth
+// @Router /mobile/order/{id}/status [get]
+func (h *Handler) GetMyOrderStatus(c *gin.Context) {
+	userId := claimData(c, "user_id")
+	if userId == "" {
+		return
+	}
+	res, err := h.Clients.Order.GetUserOrderStatus(context.Background(), c.Param("id"), userId)
+	if errors.Is(err, postgres.ErrOrderNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"message": err.Error()})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
+		smssender(c, err, http.StatusBadRequest)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, res)
+}

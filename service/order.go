@@ -216,3 +216,8 @@ func (s *OrderService) ApplyComplete(ctx context.Context, req *m.ApplyCompletePa
 
 	return res, err
 }
+
+// GetUserOrderStatus keshsiz: ilova to'lovdan keyin holatni qayta-qayta so'raydi.
+func (s *OrderService) GetUserOrderStatus(ctx context.Context, orderId, userId string) (*m.OrderStatusRes, error) {
+	return s.storage.OrderS.GetUserOrderStatus(ctx, orderId, userId)
+}

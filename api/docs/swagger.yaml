@@ -1119,6 +1119,19 @@ definitions:
       user_phone:
         type: string
     type: object
+  models.OrderStatusRes:
+    properties:
+      amount:
+        type: number
+      order_id:
+        type: string
+      order_type:
+        type: string
+      paid_at:
+        type: string
+      status:
+        type: string
+    type: object
   models.PackageStatus:
     properties:
       is_active:
@@ -3329,6 +3342,37 @@ paths:
       security:
       - BearerAuth: []
       summary: Create a new order
+      tags:
+      - order
+  /mobile/order/{id}/status:
+    get:
+      description: 'Call after returning from Click. status: NEW | RESERVED | PAID
+        | CANCELLED | EXPIRED. PAID means the course or premium is open. 404 when
+        the order does not exist or belongs to another user'
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.OrderStatusRes'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+        "404":
+          description: order not found
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Payment status of the current user's order
       tags:
       - order
   /mobile/premium:

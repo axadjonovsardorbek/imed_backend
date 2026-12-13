@@ -110,3 +110,13 @@ type CompleteResult struct {
 	ErrorNote         string
 	MerchantConfirmId int64
 }
+
+// OrderStatusRes mobil ilova Click'dan qaytgach to'lov natijasini bilishi uchun.
+// Status: NEW | RESERVED | PAID | CANCELLED | EXPIRED.
+type OrderStatusRes struct {
+	OrderId   string  `json:"order_id"`
+	Status    string  `json:"status"`
+	OrderType string  `json:"order_type"`
+	Amount    float64 `json:"amount"`
+	PaidAt    *string `json:"paid_at"`
+}

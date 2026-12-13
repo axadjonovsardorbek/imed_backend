@@ -1341,6 +1341,52 @@ const docTemplate = `{
                 }
             }
         },
+        "/mobile/order/{id}/status": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Call after returning from Click. status: NEW | RESERVED | PAID | CANCELLED | EXPIRED. PAID means the course or premium is open. 404 when the order does not exist or belongs to another user",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "order"
+                ],
+                "summary": "Payment status of the current user's order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Order ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.OrderStatusRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "order not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/mobile/premium": {
             "get": {
                 "security": [
@@ -9990,6 +10036,26 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "user_phone": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.OrderStatusRes": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number"
+                },
+                "order_id": {
+                    "type": "string"
+                },
+                "order_type": {
+                    "type": "string"
+                },
+                "paid_at": {
+                    "type": "string"
+                },
+                "status": {
                     "type": "string"
                 }
             }
