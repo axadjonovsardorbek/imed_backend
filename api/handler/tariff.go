@@ -69,6 +69,9 @@ func (h *Handler) CreateTariff(c *gin.Context) {
 // @Router /web/tariff/{id} [get]
 // @Router /mobile/tariff/{id} [get]
 func (h *Handler) GetByIdTariff(c *gin.Context) {
+	if h.denyRestricted(c) {
+		return
+	}
 	id := c.Param("id")
 
 	slog.Info("Get tariff with id", id)
@@ -100,6 +103,9 @@ func (h *Handler) GetByIdTariff(c *gin.Context) {
 // @Router /web/tariff [get]
 // @Router /mobile/tariff [get]
 func (h *Handler) GetAllTariffs(c *gin.Context) {
+	if h.denyRestricted(c) {
+		return
+	}
 	duration := c.Query("duration")
 
 	var durationValue int

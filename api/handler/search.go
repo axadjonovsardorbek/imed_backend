@@ -28,10 +28,11 @@ func (h *Handler) Search(c *gin.Context) {
 	}
 	limit, _ := strconv.Atoi(c.Query("limit"))
 	res, err := h.Clients.Search.Search(c.Request.Context(), &m.SearchReq{
-		Query:    c.Query("q"),
-		Limit:    limit,
-		Language: getLanguage(c),
-		UserId:   userId,
+		Query:      c.Query("q"),
+		Limit:      limit,
+		PublicOnly: h.isRestricted(c),
+		Language:   getLanguage(c),
+		UserId:     userId,
 	})
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})

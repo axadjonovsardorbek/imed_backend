@@ -6,6 +6,8 @@ type SearchReq struct {
 	Limit    int
 	Language string
 	UserId   string
+	// PublicOnly faqat bepul kurslar (review akkaunti).
+	PublicOnly bool
 }
 
 type SearchSubject struct {

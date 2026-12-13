@@ -149,3 +149,11 @@ func (s *PremiumService) ForCourse(ctx context.Context, userId, courseId, lang s
 func (s *PremiumService) Subscription(ctx context.Context, userId, subjectId, lang string) (*m.SubscriptionRes, error) {
 	return s.storage.PremiumS.Subscription(ctx, userId, subjectId, lang)
 }
+
+func (s *PremiumService) UserPhone(ctx context.Context, userId string) (string, error) {
+	return s.storage.PremiumS.UserPhone(ctx, userId)
+}
+
+func (s *PremiumService) ContentIsFree(ctx context.Context, kind, id string) (bool, error) {
+	return s.storage.PremiumS.ContentIsFree(ctx, kind, id)
+}

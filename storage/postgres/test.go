@@ -769,6 +769,7 @@ func (r *TestRepo) ListMobile(ctx context.Context, req *m.TestListMobileReq) (*m
 		  AND ($2 = '' OR c.id::text = $2)
 		  AND ($3 = '' OR c.subject_id::text = $3)
 		  AND (COALESCE(l.is_public, FALSE) OR c.id IN (SELECT id FROM open_courses))
+		  AND (NOT $4::bool OR c.is_public)
 	)`
 	filter := ""
 	if req.OnlyUnfinished {
@@ -777,7 +778,7 @@ func (r *TestRepo) ListMobile(ctx context.Context, req *m.TestListMobileReq) (*m
 
 	var total int
 	if err := r.db.QueryRowContext(ctx, base+`SELECT COUNT(*) FROM rows`+filter,
-		req.UserId, req.CourseId, req.SubjectId).Scan(&total); err != nil {
+		req.UserId, req.CourseId, req.SubjectId, req.PublicOnly).Scan(&total); err != nil {
 		return nil, fmt.Errorf("error while counting tests: %w", err)
 	}
 
@@ -785,9 +786,9 @@ func (r *TestRepo) ListMobile(ctx context.Context, req *m.TestListMobileReq) (*m
 	if total > 0 {
 		rows, err := r.db.QueryContext(ctx, base+`
 		SELECT
-			r.id, COALESCE(r.title->>$4, r.title->>'uz', ''),
-			r.lesson_id, COALESCE(r.lesson_name->>$4, r.lesson_name->>'uz', ''),
-			r.course_id, COALESCE(r.course_name->>$4, r.course_name->>'uz', ''),
+			r.id, COALESCE(r.title->>$5, r.title->>'uz', ''),
+			r.lesson_id, COALESCE(r.lesson_name->>$5, r.lesson_name->>'uz', ''),
+			r.course_id, COALESCE(r.course_name->>$5, r.course_name->>'uz', ''),
 			r.question_count,
 			r.time_limit_sec,
 			a.best, a.last, COALESCE(a.cnt, 0),
@@ -802,8 +803,8 @@ func (r *TestRepo) ListMobile(ctx context.Context, req *m.TestListMobileReq) (*m
 			WHERE test_id = r.id AND user_id = $1 AND finished_at IS NOT NULL
 		) a ON TRUE`+filter+`
 		ORDER BY r.is_completed, r.c_order, r.course_id, r.m_order, r.l_order, r.lesson_id, r.t_order, r.t_created
-		LIMIT $5 OFFSET $6`,
-			req.UserId, req.CourseId, req.SubjectId, req.Language, req.Filter.Limit, req.Filter.Page)
+		LIMIT $6 OFFSET $7`,
+			req.UserId, req.CourseId, req.SubjectId, req.PublicOnly, req.Language, req.Filter.Limit, req.Filter.Page)
 		if err != nil {
 			return nil, fmt.Errorf("error while listing tests: %w", err)
 		}

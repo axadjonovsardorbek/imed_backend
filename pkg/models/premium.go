@@ -104,6 +104,7 @@ type PremiumVisibilityRes struct {
 
 const (
 	VisibilityOK                 = "ok"
+	VisibilityRestricted         = "restricted"
 	VisibilityForeignIP          = "foreign_ip"
 	VisibilityRecentForeignLogin = "recent_foreign_login"
 	// VisibilityInsufficientHistory hozir qaytmaydi: kirishlar 3 tadan kam bo'lsa borlari tekshiriladi.

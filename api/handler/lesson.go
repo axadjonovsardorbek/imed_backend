@@ -287,6 +287,9 @@ func (h *Handler) EndLesson(c *gin.Context) {
 // @Failure 403 {object} string "no access to this lesson"
 // @Router /mobile/lesson/{id} [get]
 func (h *Handler) GetByIdMobileLesson(c *gin.Context) {
+	if h.hidePaid(c, "lesson", c.Param("id")) {
+		return
+	}
 	id := c.Param("id")
 
 	user_id := claimData(c, "user_id")

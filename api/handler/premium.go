@@ -172,6 +172,9 @@ func (h *Handler) GetPremiumSubscription(c *gin.Context) {
 // @Security BearerAuth
 // @Router /mobile/premium/for-course [get]
 func (h *Handler) GetPremiumForCourse(c *gin.Context) {
+	if h.denyRestricted(c) {
+		return
+	}
 	userId := claimData(c, "user_id")
 	if userId == "" {
 		return
@@ -205,6 +208,9 @@ func (h *Handler) GetPremiumForCourse(c *gin.Context) {
 // @Security BearerAuth
 // @Router /mobile/premium [get]
 func (h *Handler) GetPremiumInfo(c *gin.Context) {
+	if h.denyRestricted(c) {
+		return
+	}
 	userId := claimData(c, "user_id")
 	if userId == "" {
 		return
@@ -231,6 +237,9 @@ func (h *Handler) GetPremiumInfo(c *gin.Context) {
 // @Security BearerAuth
 // @Router /mobile/premium/order [post]
 func (h *Handler) CreatePremiumOrder(c *gin.Context) {
+	if h.denyRestricted(c) {
+		return
+	}
 	userId := claimData(c, "user_id")
 	if userId == "" {
 		return
@@ -294,6 +303,11 @@ func (h *Handler) recordLogin(c *gin.Context, userId string) {
 func (h *Handler) GetPremiumVisibility(c *gin.Context) {
 	userId := claimData(c, "user_id")
 	if userId == "" {
+		return
+	}
+	if h.isRestricted(c) {
+		c.Header("Cache-Control", "no-store")
+		c.JSON(200, m.PremiumVisibilityRes{ShowPremium: false, Country: requestCountry(c), Reason: m.VisibilityRestricted})
 		return
 	}
 	res, err := h.Clients.Premium.Visibility(context.Background(), userId, requestCountry(c))

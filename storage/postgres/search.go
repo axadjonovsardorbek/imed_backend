@@ -39,6 +39,7 @@ const (
 	FROM courses c
 	LEFT JOIN subjects sb ON sb.id = c.subject_id AND sb.deleted_at = 0
 	WHERE c.deleted_at = 0
+	  AND (NOT $4 OR c.is_public)
 	  AND COALESCE(c.name->>$1, c.name->>'uz') ILIKE $2
 	ORDER BY c.order_num
 	LIMIT $3`
@@ -51,6 +52,7 @@ const (
 	JOIN courses c ON c.id = md.course_id AND c.deleted_at = 0
 	LEFT JOIN subjects sb ON sb.id = c.subject_id AND sb.deleted_at = 0
 	WHERE l.deleted_at = 0
+	  AND (NOT $4 OR c.is_public)
 	  AND COALESCE(l.name->>$1, l.name->>'uz') ILIKE $2
 	ORDER BY c.order_num, md.order_num, l.order_num
 	LIMIT $3`
@@ -63,6 +65,7 @@ const (
 	JOIN modules md ON md.id = l.module_id AND md.deleted_at = 0
 	JOIN courses c ON c.id = md.course_id AND c.deleted_at = 0
 	WHERE t.deleted_at = 0
+	  AND (NOT $4 OR c.is_public)
 	  AND COALESCE(t.title->>$1, t.title->>'uz') ILIKE $2
 	ORDER BY c.order_num, l.order_num, t.order_num
 	LIMIT $3`
@@ -79,7 +82,11 @@ func (r *SearchRepo) Search(ctx context.Context, req *m.SearchReq) (*m.SearchRes
 	pattern := likePattern(req.Query)
 
 	query := func(q string, scan func(*sql.Rows) error) error {
-		rows, err := r.db.QueryContext(ctx, q, req.Language, pattern, req.Limit)
+		args := []interface{}{req.Language, pattern, req.Limit}
+		if strings.Contains(q, "$4") {
+			args = append(args, req.PublicOnly)
+		}
+		rows, err := r.db.QueryContext(ctx, q, args...)
 		if err != nil {
 			return fmt.Errorf("search: %w", err)
 		}

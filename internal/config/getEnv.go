@@ -46,6 +46,8 @@ type Config struct {
 	SMS_MAX_ATTEMPTS     int
 	// PAYMENT_MOCK faqat dev uchun: "payment" header'i bilan Click'siz to'lov natijasini beradi.
 	PAYMENT_MOCK bool
+	// RESTRICTED_PHONES store review akkauntlari (vergul bilan): pullik kontent va to'lov ko'rinmaydi.
+	RESTRICTED_PHONES string
 
 	MINIO_ENDPOINT    string
 	MINIO_PORT        string
@@ -87,6 +89,7 @@ func Load() Config {
 	config.SMS_DAILY_LIMIT = cast.ToInt(coalesce("SMS_DAILY_LIMIT", 10))
 	config.SMS_MAX_ATTEMPTS = cast.ToInt(coalesce("SMS_MAX_ATTEMPTS", 5))
 	config.PAYMENT_MOCK = cast.ToBool(coalesce("PAYMENT_MOCK", false))
+	config.RESTRICTED_PHONES = cast.ToString(coalesce("RESTRICTED_PHONES", "998111111111"))
 
 	config.POSTGRES_HOST = cast.ToString(coalesce("POSTGRES_HOST", "postgres"))
 	config.POSTGRES_PORT = cast.ToInt(coalesce("POSTGRES_PORT", 5432))

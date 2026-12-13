@@ -300,6 +300,9 @@ func (h *Handler) DeletePromoCode(c *gin.Context) {
 // @Security BearerAuth
 // @Router /mobile/promocode/check [post]
 func (h *Handler) CheckPromoCode(c *gin.Context) {
+	if h.denyRestricted(c) {
+		return
+	}
 	body := m.PromoCodeCheckBody{}
 	req := m.PromoCodeCheckReq{}
 

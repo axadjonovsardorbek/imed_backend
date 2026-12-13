@@ -236,6 +236,8 @@ type PremiumI interface {
 	UpdateModuleSettings(ctx context.Context, req *m.ModuleSettings) (*m.Void, error)
 	ListModules(ctx context.Context, userId, lang string) ([]m.PremiumModuleInfo, error)
 	Subscription(ctx context.Context, userId, subjectId, lang string) (*m.SubscriptionRes, error)
+	UserPhone(ctx context.Context, userId string) (string, error)
+	ContentIsFree(ctx context.Context, kind, id string) (bool, error)
 }
 
 type SearchI interface {

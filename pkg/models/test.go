@@ -202,6 +202,7 @@ type TestListMobileReq struct {
 	CourseId       string
 	SubjectId      string
 	OnlyUnfinished bool
+	PublicOnly     bool
 	Filter         Pagination
 }
 

@@ -314,6 +314,9 @@ func (h *Handler) TestImportTemplate(c *gin.Context) {
 // @Security BearerAuth
 // @Router /mobile/test/{id} [get]
 func (h *Handler) GetByIdMobileTest(c *gin.Context) {
+	if h.hidePaid(c, "test", c.Param("id")) {
+		return
+	}
 	userId := claimData(c, "user_id")
 	if userId == "" {
 		return
@@ -337,6 +340,9 @@ func (h *Handler) GetByIdMobileTest(c *gin.Context) {
 // @Security BearerAuth
 // @Router /mobile/test/{id}/start [post]
 func (h *Handler) StartTest(c *gin.Context) {
+	if h.hidePaid(c, "test", c.Param("id")) {
+		return
+	}
 	userId := claimData(c, "user_id")
 	if userId == "" {
 		return
@@ -470,6 +476,7 @@ func (h *Handler) GetMobileTestList(c *gin.Context) {
 		CourseId:       c.Query("course_id"),
 		SubjectId:      c.Query("subject_id"),
 		OnlyUnfinished: c.Query("only_unfinished") == "true",
+		PublicOnly:     h.isRestricted(c),
 		Filter:         filter,
 	})
 	if err != nil {

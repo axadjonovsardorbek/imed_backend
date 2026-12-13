@@ -311,6 +311,10 @@ func (h *Handler) GetByIdMobileBanner(c *gin.Context) {
 // @Security BearerAuth
 // @Router /mobile/banner [get]
 func (h *Handler) GetAllMobileBanners(c *gin.Context) {
+	if h.isRestricted(c) {
+		c.JSON(200, m.PaginationResponse{Data: []interface{}{}})
+		return
+	}
 	lang := getLanguage(c)
 
 	req := &m.BannerGetListMobileReq{

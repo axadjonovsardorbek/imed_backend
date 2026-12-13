@@ -30,6 +30,9 @@ import (
 // @Security BearerAuth
 // @Router /mobile/order [post]
 func (h *Handler) CreateOrder(c *gin.Context) {
+	if h.denyRestricted(c) {
+		return
+	}
 	if config.Load().TARIFF_SALES_CLOSED {
 		c.JSON(http.StatusUpgradeRequired, gin.H{"message": ErrTariffSalesClosed})
 		return

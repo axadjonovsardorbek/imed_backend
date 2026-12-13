@@ -274,6 +274,9 @@ func (h *Handler) DeleteCourse(c *gin.Context) {
 // @Security BearerAuth
 // @Router /web/course/permission [post]
 func (h *Handler) BuyCourse(c *gin.Context) {
+	if h.denyRestricted(c) {
+		return
+	}
 	req := m.UserCourseCreateReq{}
 	err := c.BindJSON(&req)
 	if err != nil {
@@ -484,6 +487,9 @@ func (h *Handler) DeleteUserCourse(c *gin.Context) {
 // @Security BearerAuth
 // @Router /mobile/course/{id} [get]
 func (h *Handler) GetByIdMobileCourse(c *gin.Context) {
+	if h.hidePaid(c, "course", c.Param("id")) {
+		return
+	}
 
 	id := c.Param("id")
 
@@ -525,6 +531,9 @@ func (h *Handler) GetAllMobileCourses(c *gin.Context) {
 	name := c.Query("name")
 	subject_id := c.Query("subject_id")
 	is_public := c.Query("is_public")
+	if h.isRestricted(c) {
+		is_public = "true"
+	}
 	user_id := claimData(c, "user_id")
 
 	lang := getLanguage(c)
