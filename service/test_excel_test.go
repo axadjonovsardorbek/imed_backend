@@ -72,3 +72,25 @@ func TestImportTemplateParses(t *testing.T) {
 		t.Fatalf("template must be importable: %v", err)
 	}
 }
+
+func TestParseTestExcelExplanation(t *testing.T) {
+	buf := excelBytes(t, [][]interface{}{
+		{"Savol", "A", "B", "C", "Javob", "Izoh"},
+		{"Q1", "a", "b", "c", "B", "chunki b"},
+		{"Q2", "x", "y", "", "A"},
+	})
+
+	qs, err := ParseTestExcel(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(qs) != 2 {
+		t.Fatalf("want 2 questions, got %d", len(qs))
+	}
+	if qs[0].Explanation != "chunki b" || !qs[0].Options[1].IsCorrect || len(qs[0].Options) != 3 {
+		t.Fatalf("bad q1: %+v", qs[0])
+	}
+	if qs[1].Explanation != "" || !qs[1].Options[0].IsCorrect || len(qs[1].Options) != 2 {
+		t.Fatalf("bad q2: %+v", qs[1])
+	}
+}

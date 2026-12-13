@@ -42,8 +42,9 @@ func (r *SourceRepo) Create(req *m.SourceCreateReq) (*m.ById, error) {
 		lesson_id,
 		url,
 		type,
-		order_num
-	) VALUES ($1, $2, $3, $4, $5, $6)
+		order_num,
+		page_count
+	) VALUES ($1, $2, $3, $4, $5, $6, $7)
 	`
 
 	_, err := r.db.Exec(query,
@@ -53,6 +54,7 @@ func (r *SourceRepo) Create(req *m.SourceCreateReq) (*m.ById, error) {
 		req.Url,
 		req.Type,
 		req.OrderNum,
+		req.PageCount,
 	)
 
 	if err != nil {
@@ -70,6 +72,7 @@ func (r *SourceRepo) GetById(req *m.ById) (*m.SourceRes, error) {
 		s.name,
 		s.url,
 		s.video_url,
+		s.page_count,
 		s.type,
 		s.order_num,
 		s.lesson_id,
@@ -99,6 +102,7 @@ func (r *SourceRepo) GetById(req *m.ById) (*m.SourceRes, error) {
 		&nameJSON,
 		&urlJSON,
 		&videoUrlJSON,
+		&source.PageCount,
 		&source.Type,
 		&source.OrderNum,
 		&source.LessonId,
@@ -129,6 +133,7 @@ func (r *SourceRepo) GetAll(req *m.SourceGetListReq) (*m.PaginationResponse, *m.
 		s.name,
 		s.url,
 		s.video_url,
+		s.page_count,
 		s.type,
 		s.order_num,
 		s.lesson_id,
@@ -182,6 +187,7 @@ func (r *SourceRepo) GetAll(req *m.SourceGetListReq) (*m.PaginationResponse, *m.
 			&nameJSON,
 			&urlJSON,
 			&videoUrlJSON,
+		&source.PageCount,
 			&source.Type,
 			&source.OrderNum,
 			&source.LessonId,
@@ -238,6 +244,11 @@ func (r *SourceRepo) Update(req *m.SourceUpdateReq) (*m.Void, error) {
 
 	conditions = append(conditions, " order_num = $"+strconv.Itoa(len(args)+1))
 	args = append(args, req.OrderNum)
+
+	if req.PageCount != nil {
+		conditions = append(conditions, " page_count = $"+strconv.Itoa(len(args)+1))
+		args = append(args, *req.PageCount)
+	}
 
 	if len(conditions) == 0 {
 		return nil, fmt.Errorf("no fields to update")

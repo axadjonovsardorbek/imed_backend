@@ -62,9 +62,9 @@ func insertQuestion(ctx context.Context, tx *sql.Tx, testId string, q m.TestQues
 
 	id := uuid.NewString()
 	_, err := tx.ExecContext(ctx, `
-	INSERT INTO test_questions (id, test_id, text, image_url, order_num)
-	VALUES ($1, $2, $3, NULLIF($4, ''), $5)
-	`, id, testId, q.Text, q.ImageUrl, orderNum)
+	INSERT INTO test_questions (id, test_id, text, image_url, order_num, explanation)
+	VALUES ($1, $2, $3, NULLIF($4, ''), $5, NULLIF($6, ''))
+	`, id, testId, q.Text, q.ImageUrl, orderNum, q.Explanation)
 	if err != nil {
 		return "", fmt.Errorf("error while creating question: %w", err)
 	}
@@ -145,6 +145,7 @@ func (r *TestRepo) GetById(ctx context.Context, req *m.ById) (*m.TestRes, error)
 					'id', q.id,
 					'text', q.text,
 					'image_url', q.image_url,
+					'explanation', q.explanation,
 					'order_num', q.order_num,
 					'options', COALESCE((
 						SELECT jsonb_agg(
@@ -341,9 +342,10 @@ func (r *TestRepo) UpdateQuestion(ctx context.Context, req *m.TestQuestionReq) (
 		}
 	} else {
 		_, err = tx.ExecContext(ctx, `
-		UPDATE test_questions SET text = $2, image_url = NULLIF($3, ''), order_num = $4, updated_at = now()
+		UPDATE test_questions SET text = $2, image_url = NULLIF($3, ''), order_num = $4,
+			explanation = NULLIF($5, ''), updated_at = now()
 		WHERE id = $1
-		`, req.Id, req.Text, req.ImageUrl, orderNum)
+		`, req.Id, req.Text, req.ImageUrl, orderNum, req.Explanation)
 		if err != nil {
 			return nil, fmt.Errorf("error while updating question: %w", err)
 		}
@@ -388,6 +390,8 @@ func (r *TestRepo) GetByIdMobile(ctx context.Context, req *m.ByIdMobile) (*m.Tes
 		COALESCE(t.title ->> $3, ''),
 		t.time_limit_sec,
 		(SELECT MAX(a.percent)::float8 FROM user_test_attempts a WHERE a.test_id = t.id AND a.user_id = $2 AND a.finished_at IS NOT NULL),
+		(SELECT a.percent::float8 FROM user_test_attempts a WHERE a.test_id = t.id AND a.user_id = $2 AND a.finished_at IS NOT NULL ORDER BY a.finished_at DESC LIMIT 1),
+		(SELECT COUNT(*) FROM test_questions q WHERE q.test_id = t.id AND q.deleted_at = 0),
 		COALESCE((
 			SELECT jsonb_agg(
 				jsonb_build_object(
@@ -413,6 +417,8 @@ func (r *TestRepo) GetByIdMobile(ctx context.Context, req *m.ByIdMobile) (*m.Tes
 		&res.Title,
 		&res.TimeLimitSec,
 		&res.BestPercent,
+		&res.LastPercent,
+		&res.QuestionCount,
 		&qJSON,
 	)
 	if err == sql.ErrNoRows {
@@ -510,8 +516,9 @@ func (r *TestRepo) Answer(ctx context.Context, req *m.TestAnswerReq) (*m.TestAns
 			WHERE o.id = $2 AND q.id = $1 AND q.test_id = $3
 		),
 		COALESCE((SELECT is_correct FROM test_options WHERE id = $2 AND question_id = $1), FALSE),
-		COALESCE((SELECT id::text FROM test_options WHERE question_id = $1 AND is_correct LIMIT 1), '')
-	`, req.QuestionId, req.OptionId, st.testId).Scan(&belongs, &isCorrect, &res.CorrectOptionId)
+		COALESCE((SELECT id::text FROM test_options WHERE question_id = $1 AND is_correct LIMIT 1), ''),
+		(SELECT explanation FROM test_questions WHERE id = $1)
+	`, req.QuestionId, req.OptionId, st.testId).Scan(&belongs, &isCorrect, &res.CorrectOptionId, &res.Explanation)
 	if err != nil {
 		return nil, fmt.Errorf("error while checking answer: %w", err)
 	}
@@ -605,7 +612,8 @@ func (r *TestRepo) GetByLessonMobile(ctx context.Context, lessonId, userId, lang
 		COALESCE(t.title ->> $3, ''),
 		t.time_limit_sec,
 		(SELECT COUNT(*) FROM test_questions q WHERE q.test_id = t.id AND q.deleted_at = 0),
-		(SELECT MAX(a.percent)::float8 FROM user_test_attempts a WHERE a.test_id = t.id AND a.user_id = $2 AND a.finished_at IS NOT NULL)
+		(SELECT MAX(a.percent)::float8 FROM user_test_attempts a WHERE a.test_id = t.id AND a.user_id = $2 AND a.finished_at IS NOT NULL),
+		(SELECT a.percent::float8 FROM user_test_attempts a WHERE a.test_id = t.id AND a.user_id = $2 AND a.finished_at IS NOT NULL ORDER BY a.finished_at DESC LIMIT 1)
 	FROM tests t
 	WHERE t.lesson_id = $1 AND t.deleted_at = 0
 	  AND EXISTS (SELECT 1 FROM test_questions q WHERE q.test_id = t.id AND q.deleted_at = 0)
@@ -619,7 +627,7 @@ func (r *TestRepo) GetByLessonMobile(ctx context.Context, lessonId, userId, lang
 	list := []m.TestShortMobile{}
 	for rows.Next() {
 		var t m.TestShortMobile
-		if err := rows.Scan(&t.Id, &t.Title, &t.TimeLimitSec, &t.QuestionCount, &t.BestPercent); err != nil {
+		if err := rows.Scan(&t.Id, &t.Title, &t.TimeLimitSec, &t.QuestionCount, &t.BestPercent, &t.LastPercent); err != nil {
 			return nil, err
 		}
 		list = append(list, t)

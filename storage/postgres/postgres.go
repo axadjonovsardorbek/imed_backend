@@ -34,6 +34,8 @@ type Storage struct {
 	UserS         storage.UserI
 	TestS         storage.TestI
 	PremiumS      storage.PremiumI
+	SearchS       storage.SearchI
+	PublicS       storage.PublicI
 }
 
 func NewPostgresStorage(cf config.Config, rdb *redis.Client) (*Storage, error) {
@@ -97,5 +99,7 @@ func NewPostgresStorage(cf config.Config, rdb *redis.Client) (*Storage, error) {
 		UserS:         user,
 		TestS:         test,
 		PremiumS:      premium,
+		SearchS:       NewSearchRepo(db),
+		PublicS:       NewPublicRepo(db),
 	}, nil
 }

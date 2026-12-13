@@ -19,6 +19,7 @@ import (
 // @Accept  json
 // @Produce  json
 // @Param order body models.OrderCreateBody true "Order Details"
+// @Param payment header string false "Dev mock only (PAYMENT_MOCK=true): success | pending | failed"
 // @Success 200 {object} string
 // @Failure 400 {object} string
 // @Failure 426 {object} string "Tariff sales are closed, app must be updated to buy Premium"
@@ -59,6 +60,7 @@ func (h *Handler) CreateOrder(c *gin.Context) {
 		return
 	}
 
+	h.mockPayment(c, res.Id)
 	c.JSON(200, gin.H{
 		"message":  "order created successfully",
 		"order_id": res.Id,

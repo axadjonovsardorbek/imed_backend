@@ -18,6 +18,7 @@ var (
 	ErrPremiumNotConfigured = errors.New("premium price is not configured")
 	ErrInvalidPackage       = errors.New("package must be one of: fundamental, preclinical, clinical")
 	ErrInvalidSubject       = errors.New("subject_id is required")
+	ErrInvalidModule        = errors.New("module must be one of: fundamental, preclinical, clinical, all")
 )
 
 type PremiumRepo struct {
@@ -226,9 +227,27 @@ func (r *PremiumRepo) SubjectPrice(ctx context.Context, subjectId, pkg string) (
 func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (res *m.OrderCreateRes, err error) {
 	cfg := config.Load()
 
-	subjectId, price, months, err := r.SubjectPrice(ctx, req.SubjectId, req.Package)
-	if err != nil {
-		return nil, err
+	// Modul buyurtmasida fan bo'lmaydi (subject_id NULL), obuna orders.package bo'yicha ochiladi.
+	var (
+		subjectId     *string
+		module        *string
+		price, months int
+	)
+	if req.Module != "" {
+		s, err := r.moduleSettings(ctx, req.Module)
+		if err != nil {
+			return nil, err
+		}
+		if s.Price <= 0 {
+			return nil, ErrPremiumNotConfigured
+		}
+		module, price, months = &s.Module, s.Price, s.DurationMonths
+	} else {
+		id, p, mo, err := r.SubjectPrice(ctx, req.SubjectId, req.Package)
+		if err != nil {
+			return nil, err
+		}
+		subjectId, price, months = &id, p, mo
 	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -256,14 +275,14 @@ func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (
 	FROM orders
 	WHERE user_id = $1
 	  AND type = 'premium'
-	  AND subject_id = $4
+	  AND CASE WHEN $4::uuid IS NULL THEN subject_id IS NULL AND package = $5 ELSE subject_id = $4::uuid END
 	  AND COALESCE(promo_id::text, '') = $2
 	  AND course_amount = $3
 	  AND status IN ('NEW', 'EXPIRED')
 	  AND created_at >= now() - interval '1 days'
 	ORDER BY created_at DESC
 	LIMIT 1
-	`, req.UserId, req.PromoCodeId, price, subjectId).Scan(&existingId, &existingAmount)
+	`, req.UserId, req.PromoCodeId, price, subjectId, module).Scan(&existingId, &existingAmount)
 	if existingId != "" && existingAmount > 0 {
 		return &m.OrderCreateRes{Id: existingId, Url: payURL(existingId, existingAmount)}, nil
 	}
@@ -288,8 +307,8 @@ func (r *PremiumRepo) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (
 	_, err = tx.ExecContext(ctx, `
 	INSERT INTO orders (
 		id, user_id, type, subject_id, package, duration, amount, promo_id, discount_amount, course_amount, meta
-	) VALUES ($1, $2, 'premium', $8, (SELECT package FROM subjects WHERE id = $8::uuid), $3, $4, $5, $6, $7, '{"created_from": "api"}'::jsonb)
-	`, id, req.UserId, months, total, promoID, discount, amount, subjectId)
+	) VALUES ($1, $2, 'premium', $8, COALESCE($9, (SELECT package FROM subjects WHERE id = $8::uuid)), $3, $4, $5, $6, $7, '{"created_from": "api"}'::jsonb)
+	`, id, req.UserId, months, total, promoID, discount, amount, subjectId, module)
 	if err != nil {
 		return nil, fmt.Errorf("error while creating premium order: %w", err)
 	}
@@ -359,4 +378,111 @@ func (r *PremiumRepo) RecentLoginCountries(ctx context.Context, userId string, l
 		res = append(res, c)
 	}
 	return res, rows.Err()
+}
+
+func moduleSettingsKey(module string) string {
+	return "module:" + module
+}
+
+func (r *PremiumRepo) moduleSettings(ctx context.Context, module string) (*m.ModuleSettings, error) {
+	if !m.IsModulePackage(module) {
+		return nil, ErrInvalidModule
+	}
+	res := m.ModuleSettings{Module: module, DurationMonths: 1}
+	var raw []byte
+	err := r.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = $1`, moduleSettingsKey(module)).Scan(&raw)
+	if err == sql.ErrNoRows {
+		return &res, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("error while getting module settings: %w", err)
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return nil, err
+	}
+	res.Module = module
+	if res.DurationMonths <= 0 {
+		res.DurationMonths = 1
+	}
+	return &res, nil
+}
+
+func (r *PremiumRepo) ListModuleSettings(ctx context.Context) ([]m.ModuleSettings, error) {
+	res := make([]m.ModuleSettings, 0, len(m.ModulePackages))
+	for _, module := range m.ModulePackages {
+		s, err := r.moduleSettings(ctx, module)
+		if err != nil {
+			return nil, err
+		}
+		res = append(res, *s)
+	}
+	return res, nil
+}
+
+// UpdateModuleSettings faqat modul narxini yozadi; fanlarning premium_price qiymatiga tegmaydi.
+func (r *PremiumRepo) UpdateModuleSettings(ctx context.Context, req *m.ModuleSettings) (*m.Void, error) {
+	if !m.IsModulePackage(req.Module) {
+		return nil, ErrInvalidModule
+	}
+	raw, _ := json.Marshal(map[string]int{"price": req.Price, "duration_months": req.DurationMonths})
+	_, err := r.db.ExecContext(ctx, `
+	INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, now())
+	ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+	`, moduleSettingsKey(req.Module), string(raw))
+	if err != nil {
+		return nil, fmt.Errorf("error while updating module settings: %w", err)
+	}
+	return &m.Void{}, nil
+}
+
+// ListModules narxi belgilangan modullar, ichidagi fanlar va foydalanuvchining shu modul bo'yicha obunasi.
+// "all" moduliga barcha fanlar kiradi, qolganlariga subjects.package shu modul bo'lgan fanlar.
+func (r *PremiumRepo) ListModules(ctx context.Context, userId, lang string) ([]m.PremiumModuleInfo, error) {
+	settings, err := r.ListModuleSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res := []m.PremiumModuleInfo{}
+	for _, s := range settings {
+		var (
+			raw   []byte
+			until sql.NullTime
+		)
+		err := r.db.QueryRowContext(ctx, `
+		SELECT
+			COALESCE((
+				SELECT jsonb_agg(COALESCE(sb.name->>$3, sb.name->>'uz') ORDER BY sb.order_num)
+				FROM subjects sb
+				WHERE sb.deleted_at = 0 AND ($1 = 'all' OR sb.package = $1)
+			), '[]'::jsonb),
+			(
+				SELECT MAX(us.ended_at) FROM user_subscriptions us
+				WHERE us.user_id = $2 AND us.ended_at > now()
+				  AND us.subject_id IS NULL AND us.package = $1
+			)
+		`, s.Module, userId, lang).Scan(&raw, &until)
+		if err != nil {
+			return nil, fmt.Errorf("error while getting module %s: %w", s.Module, err)
+		}
+		if s.Price <= 0 && !until.Valid {
+			continue
+		}
+		info := m.PremiumModuleInfo{
+			Module:         s.Module,
+			Price:          s.Price,
+			DurationMonths: s.DurationMonths,
+			Subjects:       []string{},
+		}
+		if err := json.Unmarshal(raw, &info.Subjects); err != nil {
+			return nil, err
+		}
+		info.SubjectsCount = len(info.Subjects)
+		if until.Valid {
+			info.IsActive = true
+			v := until.Time.Format(time.RFC3339)
+			info.Until = &v
+		}
+		res = append(res, info)
+	}
+	return res, nil
 }

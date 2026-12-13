@@ -69,6 +69,16 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 	router.GET("/mobile/app-route", h.GetAllAppRoutes)
 	router.GET("/mobile/app-route/:id", h.GetByIdAppRoute)
 
+	// Veb-sayt uchun ochiq katalog: token va casbin talab qilinmaydi (TZ 2.1, 2-bosqich).
+	public := router.Group("/public")
+	{
+		public.GET("/subjects", h.GetPublicSubjects)
+		public.GET("/subjects/:id", h.GetPublicSubject)
+		public.GET("/courses/:id", h.GetPublicCourse)
+		public.GET("/lessons/:id", h.GetPublicLesson)
+		public.GET("/search", h.PublicSearch)
+	}
+
 	web := router.Group("/web")
 	{
 		auth := web.Group("/auth").Use(mid.NewAuth(enforcer, rdb))
@@ -234,6 +244,8 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 		{
 			premium.GET("/settings", h.GetPremiumSettings)
 			premium.PUT("/settings", h.UpdatePremiumSettings)
+			premium.GET("/modules", h.GetModuleSettings)
+			premium.PUT("/modules", h.UpdateModuleSettings)
 		}
 
 		test := web.Group("/test").Use(mid.NewAuth(enforcer, rdb))
@@ -372,6 +384,11 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 		promocode := mobile.Group("/promocode").Use(mid.NewAuth(enforcer, rdb), lastSeen)
 		{
 			promocode.POST("/check", h.CheckPromoCode)
+		}
+
+		search := mobile.Group("/search").Use(mid.NewAuth(enforcer, rdb), lastSeen)
+		{
+			search.GET("", h.Search)
 		}
 
 	}

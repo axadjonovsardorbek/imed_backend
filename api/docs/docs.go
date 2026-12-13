@@ -1103,7 +1103,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "End lesson",
+                "description": "Marks the lesson as completed and awards 10 points the first time. Repeated calls return awarded_points 0. total_points is the user's points total",
                 "consumes": [
                     "application/json"
                 ],
@@ -1113,7 +1113,7 @@ const docTemplate = `{
                 "tags": [
                     "lesson"
                 ],
-                "summary": "End lesson",
+                "summary": "Mark lesson as completed",
                 "parameters": [
                     {
                         "type": "string",
@@ -1124,9 +1124,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Lesson ended",
+                        "description": "OK",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/models.EndLessonRes"
                         }
                     },
                     "400": {
@@ -1274,6 +1274,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/models.OrderCreateBody"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Dev mock only (PAYMENT_MOCK=true): success | pending | failed",
+                        "name": "payment",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -1311,7 +1317,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "packages: every subject whose premium_price \u003e 0, with its courses, price and is_active/until for the user",
+                "description": "packages: every subject whose premium_price \u003e 0, with its courses, price and is_active/until for the user. modules: module subscriptions with a price (several subjects in one payment) and is_active/until for the user",
                 "produces": [
                     "application/json"
                 ],
@@ -1351,7 +1357,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "subject_id: premium subject from GET /mobile/premium. Old field package is still accepted. Paying again extends the active subscription of that subject",
+                "description": "module: fundamental | preclinical | clinical | all from modules in GET /mobile/premium; when set, subject_id is ignored. Otherwise subject_id: premium subject from packages. Old field package is still accepted. Paying again extends the active subscription of that subject or module",
                 "consumes": [
                     "application/json"
                 ],
@@ -1361,7 +1367,7 @@ const docTemplate = `{
                 "tags": [
                     "premium"
                 ],
-                "summary": "Buy premium of one subject (module) via Click",
+                "summary": "Buy premium of one subject or one module via Click",
                 "parameters": [
                     {
                         "description": "Package and optional promocode",
@@ -1371,6 +1377,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/models.PremiumOrderBody"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "Dev mock only (PAYMENT_MOCK=true): success | pending | failed",
+                        "name": "payment",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -1464,6 +1476,59 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/mobile/search": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Case-insensitive search by name in the Accept-Language language (falls back to uz). Queries shorter than 2 characters return empty lists. limit applies to each list (default 10, max 50). Lessons carry is_public so the app can mark free lessons",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "search"
+                ],
+                "summary": "Search subjects, courses, lessons and tests",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search text",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Max items per list",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SearchRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "type": "string"
                         }
@@ -1984,7 +2049,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Delete a profile",
+                "description": "Soft-deletes the account. Logging in again with the same phone number within restore_days (30) restores it with all progress; login responds with restored true. After that a login creates a new empty account. Active subscriptions are not cancelled",
                 "consumes": [
                     "application/json"
                 ],
@@ -1997,9 +2062,9 @@ const docTemplate = `{
                 "summary": "Delete a profile",
                 "responses": {
                     "200": {
-                        "description": "Profile deleted",
+                        "description": "OK",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/models.DeleteProfileRes"
                         }
                     },
                     "400": {
@@ -2095,7 +2160,7 @@ const docTemplate = `{
                             "test"
                         ],
                         "type": "string",
-                        "description": "Rating by: activity|test (default: activity). test = average best percent per test",
+                        "description": "Rating by: activity|test (default: activity). activity = time spent watching lessons and solving tests. test = average of the best percent per test in the period; only users with at least 3 finished tests are ranked, otherwise me is omitted",
                         "name": "by",
                         "in": "query"
                     },
@@ -2249,6 +2314,224 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Server error",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/courses/{id}": {
+            "get": {
+                "description": "No token. Every lesson is listed with is_public; only is_public lessons can be opened without login",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "public"
+                ],
+                "summary": "Website: course with modules and lessons",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Course ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.PublicCourseRes"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/lessons/{id}": {
+            "get": {
+                "description": "No token. Same shape as GET /mobile/lesson/{id}. Lessons that are not free return 403: the user logs in and opens /mobile/lesson/{id} with a token",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "public"
+                ],
+                "summary": "Website: content of a free lesson",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Lesson ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SourceLessonMobileRes"
+                        }
+                    },
+                    "403": {
+                        "description": "lesson is not free",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/search": {
+            "get": {
+                "description": "No token. Same as GET /mobile/search",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "public"
+                ],
+                "summary": "Website: search",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Search text",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Max items per list",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.SearchRes"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/subjects": {
+            "get": {
+                "description": "No token. Subjects with their number of courses",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "public"
+                ],
+                "summary": "Website: list subjects",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.PublicSubject"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/subjects/{id}": {
+            "get": {
+                "description": "No token. lessons_count and free_lessons_count per course",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "public"
+                ],
+                "summary": "Website: subject with its courses",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Subject ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.PublicSubjectRes"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "type": "string"
                         }
@@ -5586,6 +5869,83 @@ const docTemplate = `{
                 }
             }
         },
+        "/web/premium/modules": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Modules: fundamental | preclinical | clinical | all. One payment opens every subject of the module (all = every subject). Price 0 hides the module from the app. Separate from per-subject premium_price",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "premium"
+                ],
+                "summary": "List module subscription prices",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.ModuleSettings"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Does not change subjects' premium_price. Subjects belong to a module through subject.package",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "premium"
+                ],
+                "summary": "Set price and duration of one module subscription",
+                "parameters": [
+                    {
+                        "description": "Module settings",
+                        "name": "settings",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/models.ModuleSettings"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/web/premium/settings": {
             "get": {
                 "security": [
@@ -7674,7 +8034,7 @@ const docTemplate = `{
                             "test"
                         ],
                         "type": "string",
-                        "description": "Rating by: activity|test (default: activity). test = average best percent per test",
+                        "description": "Rating by: activity|test (default: activity). activity = time spent watching lessons and solving tests. test = average of the best percent per test in the period; only users with at least 3 finished tests are ranked, otherwise me is omitted",
                         "name": "by",
                         "in": "query"
                     },
@@ -8865,6 +9225,43 @@ const docTemplate = `{
                 }
             }
         },
+        "models.DeleteProfileRes": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "profile deleted successfully"
+                },
+                "restore_days": {
+                    "type": "integer",
+                    "example": 30
+                },
+                "restore_until": {
+                    "type": "string",
+                    "example": "2027-01-10T12:00:00+05:00"
+                }
+            }
+        },
+        "models.EndLessonRes": {
+            "type": "object",
+            "properties": {
+                "awarded_points": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "is_completed": {
+                    "type": "boolean"
+                },
+                "message": {
+                    "type": "string",
+                    "example": "Lesson ended"
+                },
+                "total_points": {
+                    "type": "integer",
+                    "example": 120
+                }
+            }
+        },
         "models.FaqCreateBody": {
             "type": "object",
             "properties": {
@@ -9351,6 +9748,23 @@ const docTemplate = `{
                 }
             }
         },
+        "models.ModuleSettings": {
+            "type": "object",
+            "properties": {
+                "duration_months": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "module": {
+                    "type": "string",
+                    "example": "fundamental"
+                },
+                "price": {
+                    "type": "integer",
+                    "example": 110000
+                }
+            }
+        },
         "models.ModuleUpdateBody": {
             "type": "object",
             "properties": {
@@ -9525,6 +9939,13 @@ const docTemplate = `{
                 "is_ustoz": {
                     "type": "boolean"
                 },
+                "modules": {
+                    "description": "Modules narxi belgilangan modullar (bir nechta fan bitta obunada).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.PremiumModuleInfo"
+                    }
+                },
                 "packages": {
                     "type": "array",
                     "items": {
@@ -9536,9 +9957,46 @@ const docTemplate = `{
                 }
             }
         },
+        "models.PremiumModuleInfo": {
+            "type": "object",
+            "properties": {
+                "duration_months": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "module": {
+                    "type": "string",
+                    "example": "fundamental"
+                },
+                "price": {
+                    "type": "integer",
+                    "example": 110000
+                },
+                "subjects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "subjects_count": {
+                    "type": "integer",
+                    "example": 6
+                },
+                "until": {
+                    "type": "string"
+                }
+            }
+        },
         "models.PremiumOrderBody": {
             "type": "object",
             "properties": {
+                "module": {
+                    "description": "Module modul obunasi: fundamental | preclinical | clinical | all. Berilsa subject_id e'tiborga olinmaydi.",
+                    "type": "string"
+                },
                 "package": {
                     "description": "eski usul, subject_id bo'lmasa shu paketdagi fan olinadi",
                     "type": "string"
@@ -9859,6 +10317,147 @@ const docTemplate = `{
                 }
             }
         },
+        "models.PublicCourse": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "free_lessons_count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "lessons_count": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "teacher_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PublicCourseRes": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "free_lessons_count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "lessons_count": {
+                    "type": "integer"
+                },
+                "modules": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.PublicModule"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "string"
+                },
+                "subject_name": {
+                    "type": "string"
+                },
+                "teacher_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PublicLesson": {
+            "type": "object",
+            "properties": {
+                "duration": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "is_public": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PublicModule": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "lessons": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.PublicLesson"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PublicSubject": {
+            "type": "object",
+            "properties": {
+                "courses_count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PublicSubjectRes": {
+            "type": "object",
+            "properties": {
+                "courses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.PublicCourse"
+                    }
+                },
+                "courses_count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "models.RatingBy": {
             "type": "string",
             "enum": [
@@ -9966,6 +10565,118 @@ const docTemplate = `{
                 }
             }
         },
+        "models.SearchCourse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "subject_id": {
+                    "type": "string"
+                },
+                "subject_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SearchLesson": {
+            "type": "object",
+            "properties": {
+                "course_id": {
+                    "type": "string"
+                },
+                "course_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "is_public": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "subject_name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SearchRes": {
+            "type": "object",
+            "properties": {
+                "courses": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SearchCourse"
+                    }
+                },
+                "lessons": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SearchLesson"
+                    }
+                },
+                "query": {
+                    "type": "string"
+                },
+                "subjects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SearchSubject"
+                    }
+                },
+                "tests": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.SearchTest"
+                    }
+                }
+            }
+        },
+        "models.SearchSubject": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.SearchTest": {
+            "type": "object",
+            "properties": {
+                "course_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "lesson_id": {
+                    "type": "string"
+                },
+                "lesson_name": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
         "models.SendConfirmationCodeReq": {
             "type": "object",
             "properties": {
@@ -9991,6 +10702,10 @@ const docTemplate = `{
                     }
                 },
                 "order_num": {
+                    "type": "integer"
+                },
+                "page_count": {
+                    "description": "PageCount konspekt (document) sahifalari soni, ixtiyoriy.",
                     "type": "integer"
                 },
                 "type": {
@@ -10090,6 +10805,10 @@ const docTemplate = `{
                 "order_num": {
                     "type": "integer"
                 },
+                "page_count": {
+                    "description": "PageCount konspekt (document) sahifalari soni, ixtiyoriy.",
+                    "type": "integer"
+                },
                 "type": {
                     "type": "string"
                 },
@@ -10128,6 +10847,10 @@ const docTemplate = `{
                 "order_num": {
                     "type": "integer"
                 },
+                "page_count": {
+                    "description": "PageCount konspekt (document) sahifalari soni, ixtiyoriy.",
+                    "type": "integer"
+                },
                 "type": {
                     "type": "string"
                 },
@@ -10161,6 +10884,10 @@ const docTemplate = `{
                     }
                 },
                 "order_num": {
+                    "type": "integer"
+                },
+                "page_count": {
+                    "description": "PageCount konspekt (document) sahifalari soni, ixtiyoriy.",
                     "type": "integer"
                 },
                 "type": {
@@ -10486,6 +11213,9 @@ const docTemplate = `{
                 "correct_option_id": {
                     "type": "string"
                 },
+                "explanation": {
+                    "type": "string"
+                },
                 "is_correct": {
                     "type": "boolean"
                 }
@@ -10612,8 +11342,15 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "last_percent": {
+                    "type": "number"
+                },
                 "lesson_id": {
                     "type": "string"
+                },
+                "question_count": {
+                    "description": "QuestionCount va LastPercent test kartochkasi uchun: savollar soni, oxirgi yakunlangan urinish natijasi.",
+                    "type": "integer"
                 },
                 "questions": {
                     "type": "array",
@@ -10671,6 +11408,10 @@ const docTemplate = `{
         "models.TestQuestionBody": {
             "type": "object",
             "properties": {
+                "explanation": {
+                    "description": "Explanation javob berilgach to'g'ri javob bilan ko'rsatiladigan izoh (ixtiyoriy).",
+                    "type": "string"
+                },
                 "image_url": {
                     "type": "string"
                 },
@@ -10711,6 +11452,9 @@ const docTemplate = `{
         "models.TestQuestionRes": {
             "type": "object",
             "properties": {
+                "explanation": {
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -10777,6 +11521,9 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "last_percent": {
+                    "type": "number"
                 },
                 "question_count": {
                     "type": "integer"
@@ -11158,6 +11905,10 @@ const docTemplate = `{
                 },
                 "phone_number": {
                     "type": "string"
+                },
+                "points": {
+                    "description": "Points o'tilgan mavzular uchun to'plangan ball (har mavzu +10).",
+                    "type": "integer"
                 },
                 "premium_until": {
                     "type": "string"

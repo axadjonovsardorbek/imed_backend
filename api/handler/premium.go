@@ -55,6 +55,48 @@ func (h *Handler) UpdatePremiumSettings(c *gin.Context) {
 	c.JSON(200, gin.H{"message": "premium settings updated successfully"})
 }
 
+// GetModuleSettings godoc
+// @Summary List module subscription prices
+// @Description Modules: fundamental | preclinical | clinical | all. One payment opens every subject of the module (all = every subject). Price 0 hides the module from the app. Separate from per-subject premium_price
+// @Tags premium
+// @Produce json
+// @Success 200 {array} models.ModuleSettings
+// @Failure 400 {object} string
+// @Security BearerAuth
+// @Router /web/premium/modules [get]
+func (h *Handler) GetModuleSettings(c *gin.Context) {
+	res, err := h.Clients.Premium.ListModuleSettings(c.Request.Context())
+	if err != nil {
+		c.JSON(400, gin.H{"message": err.Error()})
+		return
+	}
+	c.JSON(200, res)
+}
+
+// UpdateModuleSettings godoc
+// @Summary Set price and duration of one module subscription
+// @Description Does not change subjects' premium_price. Subjects belong to a module through subject.package
+// @Tags premium
+// @Accept json
+// @Produce json
+// @Param settings body models.ModuleSettings true "Module settings"
+// @Success 200 {object} string
+// @Failure 400 {object} string
+// @Security BearerAuth
+// @Router /web/premium/modules [put]
+func (h *Handler) UpdateModuleSettings(c *gin.Context) {
+	body := m.ModuleSettings{}
+	if err := c.BindJSON(&body); err != nil {
+		c.JSON(400, gin.H{"message": err.Error()})
+		return
+	}
+	if _, err := h.Clients.Premium.UpdateModuleSettings(c.Request.Context(), &body); err != nil {
+		c.JSON(400, gin.H{"message": err.Error()})
+		return
+	}
+	c.JSON(200, gin.H{"message": "module settings updated successfully"})
+}
+
 // SetUserUstoz godoc
 // @Summary Grant or revoke "Ustoz" title
 // @Description Ustoz gets permanent access to all courses
@@ -83,7 +125,7 @@ func (h *Handler) SetUserUstoz(c *gin.Context) {
 
 // GetPremiumInfo godoc
 // @Summary Premium modules (subjects with premium price) and current user status
-// @Description packages: every subject whose premium_price > 0, with its courses, price and is_active/until for the user
+// @Description packages: every subject whose premium_price > 0, with its courses, price and is_active/until for the user. modules: module subscriptions with a price (several subjects in one payment) and is_active/until for the user
 // @Tags premium
 // @Produce json
 // @Param Accept-Language header string false "Language (uz|ru|en)" default(uz)
@@ -106,12 +148,13 @@ func (h *Handler) GetPremiumInfo(c *gin.Context) {
 }
 
 // CreatePremiumOrder godoc
-// @Summary Buy premium of one subject (module) via Click
-// @Description subject_id: premium subject from GET /mobile/premium. Old field package is still accepted. Paying again extends the active subscription of that subject
+// @Summary Buy premium of one subject or one module via Click
+// @Description module: fundamental | preclinical | clinical | all from modules in GET /mobile/premium; when set, subject_id is ignored. Otherwise subject_id: premium subject from packages. Old field package is still accepted. Paying again extends the active subscription of that subject or module
 // @Tags premium
 // @Accept json
 // @Produce json
 // @Param body body models.PremiumOrderBody true "Package and optional promocode"
+// @Param payment header string false "Dev mock only (PAYMENT_MOCK=true): success | pending | failed"
 // @Success 200 {object} string
 // @Failure 400 {object} string
 // @Security BearerAuth
@@ -127,16 +170,17 @@ func (h *Handler) CreatePremiumOrder(c *gin.Context) {
 		return
 	}
 
-	res, err := h.Clients.Premium.CreateOrder(context.Background(), &m.PremiumOrderReq{UserId: userId, SubjectId: body.SubjectId, Package: body.Package, PromoCodeId: body.PromoCodeId})
+	res, err := h.Clients.Premium.CreateOrder(context.Background(), &m.PremiumOrderReq{UserId: userId, Module: body.Module, SubjectId: body.SubjectId, Package: body.Package, PromoCodeId: body.PromoCodeId})
 	if err != nil {
 		c.JSON(400, gin.H{"message": err.Error()})
-		if !errors.Is(err, postgres.ErrPremiumNotConfigured) && !errors.Is(err, postgres.ErrInvalidPackage) && !errors.Is(err, postgres.ErrInvalidSubject) {
+		if !errors.Is(err, postgres.ErrPremiumNotConfigured) && !errors.Is(err, postgres.ErrInvalidPackage) && !errors.Is(err, postgres.ErrInvalidSubject) && !errors.Is(err, postgres.ErrInvalidModule) {
 			slog.Error("Error creating premium order: ", err)
 			smssender(c, err, http.StatusBadRequest)
 		}
 		return
 	}
 
+	h.mockPayment(c, res.Id)
 	c.JSON(200, gin.H{
 		"message":  "order created successfully",
 		"order_id": res.Id,

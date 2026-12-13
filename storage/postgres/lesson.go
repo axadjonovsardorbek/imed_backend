@@ -308,28 +308,29 @@ func (r *LessonRepo) Delete(req *m.ById) (*m.Void, error) {
 	return &m.Void{}, nil
 }
 
-func (r *LessonRepo) EndLesson(req *m.EndUserLessonReq) (*m.Void, error) {
-	id := uuid.NewString()
+func (r *LessonRepo) EndLesson(req *m.EndUserLessonReq) (*m.EndLessonRes, error) {
 	query := `
-	INSERT INTO user_lessons (
-		id,
-		user_id,
-		lesson_id
-	) VALUES ($1, $2, $3)
+	INSERT INTO user_lessons (id, user_id, lesson_id, points)
+	VALUES ($1, $2, $3, $4)
 	ON CONFLICT (user_id, lesson_id) DO NOTHING
 	`
 
-	_, err := r.db.Exec(query,
-		id,
-		req.UserId,
-		req.LessonId,
-	)
-
+	res, err := r.db.Exec(query, uuid.NewString(), req.UserId, req.LessonId, m.LessonCompletePoints)
 	if err != nil {
 		return nil, fmt.Errorf("error while ending lesson: %w", err)
 	}
 
-	return &m.Void{}, nil
+	out := &m.EndLessonRes{Message: "Lesson ended", IsCompleted: true}
+	if n, _ := res.RowsAffected(); n > 0 {
+		out.AwardedPoints = m.LessonCompletePoints
+	}
+	if err := r.db.QueryRow(
+		`SELECT COALESCE(SUM(points), 0) FROM user_lessons WHERE user_id = $1 AND is_completed`, req.UserId,
+	).Scan(&out.TotalPoints); err != nil {
+		return nil, fmt.Errorf("error while counting points: %w", err)
+	}
+
+	return out, nil
 }
 
 func (r *LessonRepo) GetByIdMobile(req *m.ByIdMobile) (*m.SourceLessonMobileRes, error) {
@@ -364,7 +365,8 @@ func (r *LessonRepo) GetByIdMobile(req *m.ByIdMobile) (*m.SourceLessonMobileRes,
 			(s.url  ->> $3)       AS url,
 			(s.video_url ->> $3)  AS video_url,
 			s.type                AS type,
-			s.order_num::int      AS order_num
+			s.order_num::int      AS order_num,
+			s.page_count          AS page_count
 		FROM sources s
 		WHERE s.deleted_at = 0
 		  AND s.lesson_id = $1
@@ -399,7 +401,8 @@ func (r *LessonRepo) GetByIdMobile(req *m.ByIdMobile) (*m.SourceLessonMobileRes,
 					'name', name,
 					'url', url,
 					'type', type,
-					'order_num', order_num
+					'order_num', order_num,
+					'page_count', page_count
 				)
 				ORDER BY order_num
 			)

@@ -236,14 +236,14 @@ func (h *Handler) DeleteLesson(c *gin.Context) {
 }
 
 // EndLesson godoc
-// @Summary End lesson
-// @Description End lesson
+// @Summary Mark lesson as completed
+// @Description Marks the lesson as completed and awards 10 points the first time. Repeated calls return awarded_points 0. total_points is the user's points total
 // @Tags lesson
 // @Accept json
 // @Produce json
 // @Security BearerAuth
 // @Param id path string false "Lesson ID"
-// @Success 200 {object} string "Lesson ended"
+// @Success 200 {object} models.EndLessonRes
 // @Failure 400 {object} string "Invalid request payload"
 // @Failure 500 {object} string "Server error"
 // @Router /mobile/lesson/{id}/end [put]
@@ -260,7 +260,7 @@ func (h *Handler) EndLesson(c *gin.Context) {
 	req.LessonId = id
 
 	slog.Info("Update Lesson", req)
-	_, err := h.Clients.Lesson.EndLesson(context.Background(), &req)
+	res, err := h.Clients.Lesson.EndLesson(context.Background(), &req)
 
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
@@ -269,7 +269,7 @@ func (h *Handler) EndLesson(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Lesson ended"})
+	c.JSON(http.StatusOK, res)
 }
 
 // GetById godoc

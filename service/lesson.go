@@ -156,7 +156,7 @@ func (s *LessonService) Delete(ctx context.Context, req *m.ById) (*m.Void, error
 	return res, nil
 }
 
-func (s *LessonService) EndLesson(ctx context.Context, req *m.EndUserLessonReq) (*m.Void, error) {
+func (s *LessonService) EndLesson(ctx context.Context, req *m.EndUserLessonReq) (*m.EndLessonRes, error) {
 	return s.storage.LessonS.EndLesson(req)
 }
 func (s *LessonService) GetByIdMobile(ctx context.Context, req *m.ByIdMobile) (*m.SourceLessonMobileRes, error) {
@@ -174,7 +174,12 @@ func (s *LessonService) GetByIdMobile(ctx context.Context, req *m.ByIdMobile) (*
 		return nil, err
 	}
 
-	// T-06: mobil faqat shu ro'yxatdagi bo'limlarni ko'rsatadi, bo'sh bo'lim chiqmaydi.
+	fillContentTypes(res)
+	return res, nil
+}
+
+// fillContentTypes T-06: mobil faqat shu ro'yxatdagi bo'limlarni ko'rsatadi, bo'sh bo'lim chiqmaydi.
+func fillContentTypes(res *m.SourceLessonMobileRes) {
 	res.ContentTypes = make([]string, 0, 4)
 	if len(res.Videos) > 0 {
 		res.ContentTypes = append(res.ContentTypes, m.SourceVideo)
@@ -188,5 +193,4 @@ func (s *LessonService) GetByIdMobile(ctx context.Context, req *m.ByIdMobile) (*
 	if len(res.Quizzes) > 0 {
 		res.ContentTypes = append(res.ContentTypes, m.SourceTest)
 	}
-	return res, nil
 }

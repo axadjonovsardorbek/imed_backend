@@ -54,6 +54,7 @@ func (h *Handler) CreateSource(c *gin.Context) {
 	req.LessonId = body.LessonId
 	req.Type = body.Type
 	req.OrderNum = body.OrderNum
+	req.PageCount = body.PageCount
 	req.Url = string(urlJSON)
 
 	slog.Info("Create source", "Source", req)
@@ -208,6 +209,7 @@ func (h *Handler) UpdateSource(c *gin.Context) {
 	req.LessonId = body.LessonId
 	req.Type = body.Type
 	req.OrderNum = body.OrderNum
+	req.PageCount = body.PageCount
 	req.Url = string(urlJSON)
 
 	slog.Info("Update Source", slog.String("id", req.Id))

@@ -8,10 +8,12 @@ type TestOptionBody struct {
 }
 
 type TestQuestionBody struct {
-	Text     string           `json:"text"`
-	ImageUrl string           `json:"image_url"`
-	OrderNum int              `json:"order_num"`
-	Options  []TestOptionBody `json:"options"`
+	Text     string `json:"text"`
+	ImageUrl string `json:"image_url"`
+	// Explanation javob berilgach to'g'ri javob bilan ko'rsatiladigan izoh (ixtiyoriy).
+	Explanation string           `json:"explanation"`
+	OrderNum    int              `json:"order_num"`
+	Options     []TestOptionBody `json:"options"`
 }
 
 type TestCreateBody struct {
@@ -57,9 +59,10 @@ type TestOptionRes struct {
 }
 
 type TestQuestionRes struct {
-	Id       string          `json:"id"`
-	Text     string          `json:"text"`
-	ImageUrl *string         `json:"image_url"`
+	Id          string          `json:"id"`
+	Text        string          `json:"text"`
+	ImageUrl    *string         `json:"image_url"`
+	Explanation *string         `json:"explanation"`
 	OrderNum int             `json:"order_num"`
 	Options  []TestOptionRes `json:"options"`
 }
@@ -111,6 +114,9 @@ type TestMobileRes struct {
 	TimeLimitSec *int                 `json:"time_limit_sec"`
 	Questions    []TestQuestionMobile `json:"questions"`
 	BestPercent  *float64             `json:"best_percent"`
+	// QuestionCount va LastPercent test kartochkasi uchun: savollar soni, oxirgi yakunlangan urinish natijasi.
+	QuestionCount int      `json:"question_count"`
+	LastPercent   *float64 `json:"last_percent"`
 }
 
 type TestShortMobile struct {
@@ -119,6 +125,7 @@ type TestShortMobile struct {
 	TimeLimitSec  *int     `json:"time_limit_sec"`
 	QuestionCount int      `json:"question_count"`
 	BestPercent   *float64 `json:"best_percent"`
+	LastPercent   *float64 `json:"last_percent"`
 }
 
 type TestStartRes struct {
@@ -140,8 +147,9 @@ type TestAnswerReq struct {
 }
 
 type TestAnswerRes struct {
-	IsCorrect       bool   `json:"is_correct"`
-	CorrectOptionId string `json:"correct_option_id"`
+	IsCorrect       bool    `json:"is_correct"`
+	CorrectOptionId string  `json:"correct_option_id"`
+	Explanation     *string `json:"explanation"`
 }
 
 type TestAttemptReq struct {

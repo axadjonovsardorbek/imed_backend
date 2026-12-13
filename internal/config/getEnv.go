@@ -44,6 +44,8 @@ type Config struct {
 	SMS_RESEND_AFTER_SEC int
 	SMS_DAILY_LIMIT      int
 	SMS_MAX_ATTEMPTS     int
+	// PAYMENT_MOCK faqat dev uchun: "payment" header'i bilan Click'siz to'lov natijasini beradi.
+	PAYMENT_MOCK bool
 
 	MINIO_ENDPOINT    string
 	MINIO_PORT        string
@@ -84,6 +86,7 @@ func Load() Config {
 	config.SMS_RESEND_AFTER_SEC = cast.ToInt(coalesce("SMS_RESEND_AFTER_SEC", 60))
 	config.SMS_DAILY_LIMIT = cast.ToInt(coalesce("SMS_DAILY_LIMIT", 10))
 	config.SMS_MAX_ATTEMPTS = cast.ToInt(coalesce("SMS_MAX_ATTEMPTS", 5))
+	config.PAYMENT_MOCK = cast.ToBool(coalesce("PAYMENT_MOCK", false))
 
 	config.POSTGRES_HOST = cast.ToString(coalesce("POSTGRES_HOST", "postgres"))
 	config.POSTGRES_PORT = cast.ToInt(coalesce("POSTGRES_PORT", 5432))

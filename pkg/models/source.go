@@ -7,6 +7,8 @@ type SourceCreateReq struct {
 	VideoUrl string `json:"video_url"`
 	Type     string `json:"type"`
 	OrderNum int    `json:"order_num"`
+	// PageCount konspekt (document) sahifalari soni, ixtiyoriy.
+	PageCount *int `json:"page_count"`
 }
 
 type SourceCreateBody struct {
@@ -15,6 +17,8 @@ type SourceCreateBody struct {
 	Url      map[string]string `json:"url"`
 	Type     string            `json:"type"`
 	OrderNum int               `json:"order_num"`
+	// PageCount konspekt (document) sahifalari soni, ixtiyoriy.
+	PageCount *int `json:"page_count"`
 }
 
 type SourceRes struct {
@@ -28,6 +32,8 @@ type SourceRes struct {
 	OrderNum   *int              `json:"order_num"`
 	CreatedAt  *string           `json:"created_at"`
 	UpdatedAt  *string           `json:"updated_at"`
+	// PageCount konspekt (document) sahifalari soni, ixtiyoriy.
+	PageCount *int `json:"page_count"`
 }
 
 type SourceList struct {
@@ -49,6 +55,8 @@ type SourceUpdateBody struct {
 	VideoUrl map[string]string `json:"video_url"`
 	Type     string            `json:"type"`
 	OrderNum int               `json:"order_num"`
+	// PageCount konspekt (document) sahifalari soni, ixtiyoriy.
+	PageCount *int `json:"page_count"`
 }
 
 type SourceUpdateReq struct {
@@ -59,6 +67,8 @@ type SourceUpdateReq struct {
 	VideoUrl string `json:"video_url"`
 	Type     string `json:"type"`
 	OrderNum int    `json:"order_num"`
+	// PageCount konspekt (document) sahifalari soni, ixtiyoriy.
+	PageCount *int `json:"page_count"`
 }
 
 // type SourceMobileRes struct {

@@ -73,7 +73,7 @@ type LessonI interface {
 	Update(req *m.LessonUpdateReq) (*m.Void, error)
 	Delete(req *m.ById) (*m.Void, error)
 	GetLessonCourseInfo(req *m.ById) (*m.LessonCourseInfo, error)
-	EndLesson(req *m.EndUserLessonReq) (*m.Void, error)
+	EndLesson(req *m.EndUserLessonReq) (*m.EndLessonRes, error)
 	GetByIdMobile(req *m.ByIdMobile) (*m.SourceLessonMobileRes, error)
 	// GetAllMobile(req *m.LessonGetListMobileReq) (*m.PaginationResponse, *m.LessonMobileList, error)
 	CheckAccess(ctx context.Context, lessonId, userId string) error
@@ -227,4 +227,18 @@ type PremiumI interface {
 	SetUstoz(ctx context.Context, req *m.UstozReq) (*m.Void, error)
 	RecordLogin(ctx context.Context, userId, ip, country string) error
 	RecentLoginCountries(ctx context.Context, userId string, limit int) ([]string, error)
+	ListModuleSettings(ctx context.Context) ([]m.ModuleSettings, error)
+	UpdateModuleSettings(ctx context.Context, req *m.ModuleSettings) (*m.Void, error)
+	ListModules(ctx context.Context, userId, lang string) ([]m.PremiumModuleInfo, error)
+}
+
+type SearchI interface {
+	Search(ctx context.Context, req *m.SearchReq) (*m.SearchRes, error)
+}
+
+type PublicI interface {
+	Subjects(ctx context.Context, lang string) ([]m.PublicSubject, error)
+	Subject(ctx context.Context, id, lang string) (*m.PublicSubjectRes, error)
+	Course(ctx context.Context, id, lang string) (*m.PublicCourseRes, error)
+	LessonIsPublic(ctx context.Context, id string) error
 }

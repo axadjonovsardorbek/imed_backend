@@ -43,6 +43,8 @@ type SmsLoginRes struct {
 	Role         string `json:"role"`
 	IsNewUser    bool   `json:"is_new_user"`
 	HasFullName  bool   `json:"has_full_name"`
+	// Restored 30 kun ichida o'chirilgan hisob shu kirishda tiklangan bo'lsa true.
+	Restored bool `json:"restored"`
 }
 
 type UserCheckReq struct {
@@ -75,6 +77,8 @@ type UserRes struct {
 	IsUstoz      bool    `json:"is_ustoz"`
 	IsPremium    bool    `json:"is_premium"`
 	PremiumUntil *string `json:"premium_until"`
+	// Points o'tilgan mavzular uchun to'plangan ball (har mavzu +10).
+	Points int `json:"points"`
 	// Packages va TestsCount faqat bitta foydalanuvchi so'ralganda to'ldiriladi (T-15).
 	Packages   []PackageStatus `json:"packages,omitempty"`
 	TestsCount *int            `json:"tests_count,omitempty"`
@@ -118,4 +122,11 @@ type UserGetListReq struct {
 type UserList struct {
 	Users []UserRes `json:"users"`
 	Count int       `json:"count"`
+}
+
+// DeleteProfileRes hisob o'chirilgach qaytadi: restore_until gacha shu raqam bilan kirilsa hisob tiklanadi.
+type DeleteProfileRes struct {
+	Message      string `json:"message" example:"profile deleted successfully"`
+	RestoreUntil string `json:"restore_until" example:"2027-01-10T12:00:00+05:00"`
+	RestoreDays  int    `json:"restore_days" example:"30"`
 }

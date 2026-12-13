@@ -319,12 +319,41 @@ func (r *UserRepo) TelegramLogin(req *m.TelegramLoginReq) (*m.TokenRes, error) {
 // PhoneLogin SMS kod tasdiqlangandan keyin chaqiriladi: raqam bo'yicha foydalanuvchini topadi,
 // bo'lmasa yaratadi (login va ro'yxatdan o'tish bitta). Ilova ism va familiyani bitta name ga
 // yozadi, shuning uchun has_full_name name to'ldirilganini bildiradi.
+// AccountRestoreDays o'chirilgan hisob shu muddat ichida qayta kirilsa tiklanadi (TZ 2.1).
+// Soft delete saqlanadi: muddat o'tgach ham yozuv bazada qoladi, faqat tiklanmaydi.
+const AccountRestoreDays = 30
+
+// restoreDeleted shu raqamda faol hisob bo'lmasa, oxirgi 30 kun ichida o'chirilgan hisobni tiklaydi.
+func (r *UserRepo) restoreDeleted(ctx context.Context, phone string) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+	UPDATE users SET deleted_at = 0, updated_at = now()
+	WHERE id = (
+		SELECT id FROM users
+		WHERE phone_number = $1
+		  AND deleted_at > 0
+		  AND deleted_at >= EXTRACT(EPOCH FROM now() - make_interval(days => $2))
+		ORDER BY deleted_at DESC
+		LIMIT 1
+	)
+	AND NOT EXISTS (SELECT 1 FROM users WHERE phone_number = $1 AND deleted_at = 0)
+	`, phone, AccountRestoreDays)
+	if err != nil {
+		return false, fmt.Errorf("error while restoring user: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 func (r *UserRepo) PhoneLogin(ctx context.Context, phone string) (*m.SmsLoginRes, error) {
 	var (
 		id   string
 		name sql.NullString
 	)
-	err := r.db.QueryRowContext(ctx, `
+	restored, err := r.restoreDeleted(ctx, phone)
+	if err != nil {
+		return nil, err
+	}
+	err = r.db.QueryRowContext(ctx, `
 	SELECT id, name FROM users
 	WHERE phone_number = $1 AND deleted_at = 0
 	ORDER BY created_at LIMIT 1
@@ -351,6 +380,7 @@ func (r *UserRepo) PhoneLogin(ctx context.Context, phone string) (*m.SmsLoginRes
 		Role:         "user",
 		IsNewUser:    !hasFullName,
 		HasFullName:  hasFullName,
+		Restored:     restored,
 	}, nil
 }
 
@@ -371,6 +401,10 @@ func (r *UserRepo) Login(req *m.UserLoginReq) (*m.TokenRes, error) {
 	AND
 		phone_number = $1
 	`
+
+	if _, err := r.restoreDeleted(context.Background(), req.PhoneNumber); err != nil {
+		return nil, err
+	}
 
 	row := r.db.QueryRow(query, req.PhoneNumber)
 
@@ -475,7 +509,8 @@ func (r *UserRepo) GetById(req *m.ById) (*m.UserRes, error) {
 		first_login_at,
 		last_seen_at,
 		is_ustoz,
-		(SELECT MAX(s.ended_at) FROM user_subscriptions s WHERE s.user_id = users.id AND s.ended_at > now()) AS premium_until
+		(SELECT MAX(s.ended_at) FROM user_subscriptions s WHERE s.user_id = users.id AND s.ended_at > now()) AS premium_until,
+		(SELECT COALESCE(SUM(ul.points), 0) FROM user_lessons ul WHERE ul.user_id = users.id AND ul.is_completed) AS points
 	FROM
 		users
 	WHERE
@@ -502,6 +537,7 @@ func (r *UserRepo) GetById(req *m.ById) (*m.UserRes, error) {
 		&user.LastSeenAt,
 		&user.IsUstoz,
 		&user.PremiumUntil,
+		&user.Points,
 	)
 
 	if err == sql.ErrNoRows {
@@ -1134,6 +1170,8 @@ func (r *UserRepo) GetRating(req *m.RatingRequest) (*m.RatingResponse, error) {
 
 // ratingRankedCTE reyting uchun "ranked" CTE ni qaytaradi.
 // $1, $2 — davr chegaralari. by=test: har test bo'yicha eng yaxshi foizning o'rtachasi (T-14).
+const ratingMinTests = 3
+
 func ratingRankedCTE(by m.RatingBy) string {
 	scores := `
 	scores AS (
@@ -1179,12 +1217,17 @@ func ratingRankedCTE(by m.RatingBy) string {
 	  GROUP BY u.id, u.name, u.image_url, u.is_ustoz
 	)`
 	}
+	// by=test: kamida ratingMinTests ta test ishlaganlar qatnashadi (TZ 2.1).
+	filter := ""
+	if by == m.RatingByTest {
+		filter = fmt.Sprintf("\n\t  WHERE tests_count >= %d", ratingMinTests)
+	}
 	return `WITH` + scores + `,
 	ranked AS (
 	  SELECT
 	    user_id, name, avatar, is_ustoz, activity, score, tests_count,
 	    ROW_NUMBER() OVER (ORDER BY score DESC, tests_count DESC, name ASC, user_id ASC) AS rank
-	  FROM scores
+	  FROM scores` + filter + `
 	)`
 }
 

@@ -42,19 +42,38 @@ func (s *PremiumService) GetInfo(ctx context.Context, userId, lang string) (*m.P
 	if err != nil {
 		return nil, err
 	}
+	modules, err := s.storage.PremiumS.ListModules(ctx, userId, lang)
+	if err != nil {
+		return nil, err
+	}
 	return &m.PremiumInfoRes{
 		IsPremium:    status.IsPremium,
 		PremiumUntil: status.PremiumUntil,
 		IsUstoz:      status.IsUstoz,
 		Packages:     packages,
+		Modules:      modules,
 	}, nil
+}
+
+func (s *PremiumService) ListModuleSettings(ctx context.Context) ([]m.ModuleSettings, error) {
+	return s.storage.PremiumS.ListModuleSettings(ctx)
+}
+
+func (s *PremiumService) UpdateModuleSettings(ctx context.Context, req *m.ModuleSettings) (*m.Void, error) {
+	if req.Price < 0 {
+		return nil, fmt.Errorf("price must not be negative")
+	}
+	if req.DurationMonths <= 0 {
+		req.DurationMonths = 1
+	}
+	return s.storage.PremiumS.UpdateModuleSettings(ctx, req)
 }
 
 func (s *PremiumService) CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (*m.OrderCreateRes, error) {
 	if req.PromoCodeId == "string" {
 		req.PromoCodeId = ""
 	}
-	if req.SubjectId == "" && req.Package == "" {
+	if req.SubjectId == "" && req.Package == "" && req.Module == "" {
 		return nil, st.ErrInvalidSubject
 	}
 	res, err := s.storage.PremiumS.CreateOrder(ctx, req)

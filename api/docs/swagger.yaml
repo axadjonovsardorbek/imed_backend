@@ -668,6 +668,32 @@ definitions:
       videos:
         type: integer
     type: object
+  models.DeleteProfileRes:
+    properties:
+      message:
+        example: profile deleted successfully
+        type: string
+      restore_days:
+        example: 30
+        type: integer
+      restore_until:
+        example: "2027-01-10T12:00:00+05:00"
+        type: string
+    type: object
+  models.EndLessonRes:
+    properties:
+      awarded_points:
+        example: 10
+        type: integer
+      is_completed:
+        type: boolean
+      message:
+        example: Lesson ended
+        type: string
+      total_points:
+        example: 120
+        type: integer
+    type: object
   models.FaqCreateBody:
     properties:
       answer:
@@ -986,6 +1012,18 @@ definitions:
       updated_at:
         type: string
     type: object
+  models.ModuleSettings:
+    properties:
+      duration_months:
+        example: 1
+        type: integer
+      module:
+        example: fundamental
+        type: string
+      price:
+        example: 110000
+        type: integer
+    type: object
   models.ModuleUpdateBody:
     properties:
       course_id:
@@ -1100,6 +1138,11 @@ definitions:
         type: boolean
       is_ustoz:
         type: boolean
+      modules:
+        description: Modules narxi belgilangan modullar (bir nechta fan bitta obunada).
+        items:
+          $ref: '#/definitions/models.PremiumModuleInfo'
+        type: array
       packages:
         items:
           $ref: '#/definitions/models.PremiumPackageInfo'
@@ -1107,8 +1150,35 @@ definitions:
       premium_until:
         type: string
     type: object
+  models.PremiumModuleInfo:
+    properties:
+      duration_months:
+        example: 1
+        type: integer
+      is_active:
+        type: boolean
+      module:
+        example: fundamental
+        type: string
+      price:
+        example: 110000
+        type: integer
+      subjects:
+        items:
+          type: string
+        type: array
+      subjects_count:
+        example: 6
+        type: integer
+      until:
+        type: string
+    type: object
   models.PremiumOrderBody:
     properties:
+      module:
+        description: 'Module modul obunasi: fundamental | preclinical | clinical |
+          all. Berilsa subject_id e''tiborga olinmaydi.'
+        type: string
       package:
         description: eski usul, subject_id bo'lmasa shu paketdagi fan olinadi
         type: string
@@ -1321,6 +1391,98 @@ definitions:
       user_phone:
         type: string
     type: object
+  models.PublicCourse:
+    properties:
+      description:
+        type: string
+      free_lessons_count:
+        type: integer
+      id:
+        type: string
+      image_url:
+        type: string
+      lessons_count:
+        type: integer
+      name:
+        type: string
+      teacher_name:
+        type: string
+    type: object
+  models.PublicCourseRes:
+    properties:
+      description:
+        type: string
+      free_lessons_count:
+        type: integer
+      id:
+        type: string
+      image_url:
+        type: string
+      lessons_count:
+        type: integer
+      modules:
+        items:
+          $ref: '#/definitions/models.PublicModule'
+        type: array
+      name:
+        type: string
+      subject_id:
+        type: string
+      subject_name:
+        type: string
+      teacher_name:
+        type: string
+    type: object
+  models.PublicLesson:
+    properties:
+      duration:
+        type: integer
+      id:
+        type: string
+      is_public:
+        type: boolean
+      name:
+        type: string
+      type:
+        type: string
+    type: object
+  models.PublicModule:
+    properties:
+      id:
+        type: string
+      lessons:
+        items:
+          $ref: '#/definitions/models.PublicLesson'
+        type: array
+      name:
+        type: string
+    type: object
+  models.PublicSubject:
+    properties:
+      courses_count:
+        type: integer
+      id:
+        type: string
+      image_url:
+        type: string
+      name:
+        type: string
+    type: object
+  models.PublicSubjectRes:
+    properties:
+      courses:
+        items:
+          $ref: '#/definitions/models.PublicCourse'
+        type: array
+      courses_count:
+        type: integer
+      id:
+        type: string
+      image_url:
+        type: string
+      name:
+        type: string
+    type: object
   models.RatingBy:
     enum:
     - activity
@@ -1395,6 +1557,79 @@ definitions:
       user_id:
         type: string
     type: object
+  models.SearchCourse:
+    properties:
+      id:
+        type: string
+      image_url:
+        type: string
+      name:
+        type: string
+      subject_id:
+        type: string
+      subject_name:
+        type: string
+    type: object
+  models.SearchLesson:
+    properties:
+      course_id:
+        type: string
+      course_name:
+        type: string
+      id:
+        type: string
+      is_public:
+        type: boolean
+      name:
+        type: string
+      subject_name:
+        type: string
+      type:
+        type: string
+    type: object
+  models.SearchRes:
+    properties:
+      courses:
+        items:
+          $ref: '#/definitions/models.SearchCourse'
+        type: array
+      lessons:
+        items:
+          $ref: '#/definitions/models.SearchLesson'
+        type: array
+      query:
+        type: string
+      subjects:
+        items:
+          $ref: '#/definitions/models.SearchSubject'
+        type: array
+      tests:
+        items:
+          $ref: '#/definitions/models.SearchTest'
+        type: array
+    type: object
+  models.SearchSubject:
+    properties:
+      id:
+        type: string
+      image_url:
+        type: string
+      name:
+        type: string
+    type: object
+  models.SearchTest:
+    properties:
+      course_name:
+        type: string
+      id:
+        type: string
+      lesson_id:
+        type: string
+      lesson_name:
+        type: string
+      title:
+        type: string
+    type: object
   models.SendConfirmationCodeReq:
     properties:
       identifier:
@@ -1412,6 +1647,9 @@ definitions:
           type: string
         type: object
       order_num:
+        type: integer
+      page_count:
+        description: PageCount konspekt (document) sahifalari soni, ixtiyoriy.
         type: integer
       type:
         type: string
@@ -1478,6 +1716,9 @@ definitions:
         type: string
       order_num:
         type: integer
+      page_count:
+        description: PageCount konspekt (document) sahifalari soni, ixtiyoriy.
+        type: integer
       type:
         type: string
       url:
@@ -1503,6 +1744,9 @@ definitions:
         type: object
       order_num:
         type: integer
+      page_count:
+        description: PageCount konspekt (document) sahifalari soni, ixtiyoriy.
+        type: integer
       type:
         type: string
       updated_at:
@@ -1525,6 +1769,9 @@ definitions:
           type: string
         type: object
       order_num:
+        type: integer
+      page_count:
+        description: PageCount konspekt (document) sahifalari soni, ixtiyoriy.
         type: integer
       type:
         type: string
@@ -1738,6 +1985,8 @@ definitions:
     properties:
       correct_option_id:
         type: string
+      explanation:
+        type: string
       is_correct:
         type: boolean
     type: object
@@ -1820,8 +2069,14 @@ definitions:
         type: number
       id:
         type: string
+      last_percent:
+        type: number
       lesson_id:
         type: string
+      question_count:
+        description: 'QuestionCount va LastPercent test kartochkasi uchun: savollar
+          soni, oxirgi yakunlangan urinish natijasi.'
+        type: integer
       questions:
         items:
           $ref: '#/definitions/models.TestQuestionMobile'
@@ -1858,6 +2113,10 @@ definitions:
     type: object
   models.TestQuestionBody:
     properties:
+      explanation:
+        description: Explanation javob berilgach to'g'ri javob bilan ko'rsatiladigan
+          izoh (ixtiyoriy).
+        type: string
       image_url:
         type: string
       options:
@@ -1884,6 +2143,8 @@ definitions:
     type: object
   models.TestQuestionRes:
     properties:
+      explanation:
+        type: string
       id:
         type: string
       image_url:
@@ -1928,6 +2189,8 @@ definitions:
         type: number
       id:
         type: string
+      last_percent:
+        type: number
       question_count:
         type: integer
       time_limit_sec:
@@ -2179,6 +2442,9 @@ definitions:
         type: array
       phone_number:
         type: string
+      points:
+        description: Points o'tilgan mavzular uchun to'plangan ball (har mavzu +10).
+        type: integer
       premium_until:
         type: string
       surname:
@@ -2899,7 +3165,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: End lesson
+      description: Marks the lesson as completed and awards 10 points the first time.
+        Repeated calls return awarded_points 0. total_points is the user's points
+        total
       parameters:
       - description: Lesson ID
         in: path
@@ -2909,9 +3177,9 @@ paths:
       - application/json
       responses:
         "200":
-          description: Lesson ended
+          description: OK
           schema:
-            type: string
+            $ref: '#/definitions/models.EndLessonRes'
         "400":
           description: Invalid request payload
           schema:
@@ -2922,7 +3190,7 @@ paths:
             type: string
       security:
       - BearerAuth: []
-      summary: End lesson
+      summary: Mark lesson as completed
       tags:
       - lesson
   /mobile/notification/{id}/read:
@@ -3002,6 +3270,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/models.OrderCreateBody'
+      - description: 'Dev mock only (PAYMENT_MOCK=true): success | pending | failed'
+        in: header
+        name: payment
+        type: string
       produces:
       - application/json
       responses:
@@ -3029,7 +3301,8 @@ paths:
   /mobile/premium:
     get:
       description: 'packages: every subject whose premium_price > 0, with its courses,
-        price and is_active/until for the user'
+        price and is_active/until for the user. modules: module subscriptions with
+        a price (several subjects in one payment) and is_active/until for the user'
       parameters:
       - default: uz
         description: Language (uz|ru|en)
@@ -3056,9 +3329,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: 'subject_id: premium subject from GET /mobile/premium. Old field
-        package is still accepted. Paying again extends the active subscription of
-        that subject'
+      description: 'module: fundamental | preclinical | clinical | all from modules
+        in GET /mobile/premium; when set, subject_id is ignored. Otherwise subject_id:
+        premium subject from packages. Old field package is still accepted. Paying
+        again extends the active subscription of that subject or module'
       parameters:
       - description: Package and optional promocode
         in: body
@@ -3066,6 +3340,10 @@ paths:
         required: true
         schema:
           $ref: '#/definitions/models.PremiumOrderBody'
+      - description: 'Dev mock only (PAYMENT_MOCK=true): success | pending | failed'
+        in: header
+        name: payment
+        type: string
       produces:
       - application/json
       responses:
@@ -3079,7 +3357,7 @@ paths:
             type: string
       security:
       - BearerAuth: []
-      summary: Buy premium of one subject (module) via Click
+      summary: Buy premium of one subject or one module via Click
       tags:
       - premium
   /mobile/premium/visibility:
@@ -3136,6 +3414,43 @@ paths:
       summary: Check promocode
       tags:
       - promocode
+  /mobile/search:
+    get:
+      description: Case-insensitive search by name in the Accept-Language language
+        (falls back to uz). Queries shorter than 2 characters return empty lists.
+        limit applies to each list (default 10, max 50). Lessons carry is_public so
+        the app can mark free lessons
+      parameters:
+      - description: Search text
+        in: query
+        name: q
+        required: true
+        type: string
+      - description: Max items per list
+        in: query
+        name: limit
+        type: integer
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SearchRes'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Search subjects, courses, lessons and tests
+      tags:
+      - search
   /mobile/subject:
     get:
       consumes:
@@ -3464,14 +3779,17 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Delete a profile
+      description: Soft-deletes the account. Logging in again with the same phone
+        number within restore_days (30) restores it with all progress; login responds
+        with restored true. After that a login creates a new empty account. Active
+        subscriptions are not cancelled
       produces:
       - application/json
       responses:
         "200":
-          description: Profile deleted
+          description: OK
           schema:
-            type: string
+            $ref: '#/definitions/models.DeleteProfileRes'
         "400":
           description: Invalid request payload
           schema:
@@ -3528,8 +3846,10 @@ paths:
         in: query
         name: type
         type: string
-      - description: 'Rating by: activity|test (default: activity). test = average
-          best percent per test'
+      - description: 'Rating by: activity|test (default: activity). activity = time
+          spent watching lessons and solving tests. test = average of the best percent
+          per test in the period; only users with at least 3 finished tests are ranked,
+          otherwise me is omitted'
         enum:
         - activity
         - test
@@ -3642,6 +3962,154 @@ paths:
       summary: Update a user profile
       tags:
       - profile
+  /public/courses/{id}:
+    get:
+      description: No token. Every lesson is listed with is_public; only is_public
+        lessons can be opened without login
+      parameters:
+      - description: Course ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.PublicCourseRes'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+      summary: 'Website: course with modules and lessons'
+      tags:
+      - public
+  /public/lessons/{id}:
+    get:
+      description: 'No token. Same shape as GET /mobile/lesson/{id}. Lessons that
+        are not free return 403: the user logs in and opens /mobile/lesson/{id} with
+        a token'
+      parameters:
+      - description: Lesson ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SourceLessonMobileRes'
+        "403":
+          description: lesson is not free
+          schema:
+            type: string
+        "404":
+          description: Not Found
+          schema:
+            type: string
+      summary: 'Website: content of a free lesson'
+      tags:
+      - public
+  /public/search:
+    get:
+      description: No token. Same as GET /mobile/search
+      parameters:
+      - description: Search text
+        in: query
+        name: q
+        required: true
+        type: string
+      - description: Max items per list
+        in: query
+        name: limit
+        type: integer
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.SearchRes'
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+      summary: 'Website: search'
+      tags:
+      - public
+  /public/subjects:
+    get:
+      description: No token. Subjects with their number of courses
+      parameters:
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.PublicSubject'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+      summary: 'Website: list subjects'
+      tags:
+      - public
+  /public/subjects/{id}:
+    get:
+      description: No token. lessons_count and free_lessons_count per course
+      parameters:
+      - description: Subject ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.PublicSubjectRes'
+        "404":
+          description: Not Found
+          schema:
+            type: string
+      summary: 'Website: subject with its courses'
+      tags:
+      - public
   /web/about:
     get:
       consumes:
@@ -5752,6 +6220,57 @@ paths:
       summary: Get order by ID
       tags:
       - order
+  /web/premium/modules:
+    get:
+      description: 'Modules: fundamental | preclinical | clinical | all. One payment
+        opens every subject of the module (all = every subject). Price 0 hides the
+        module from the app. Separate from per-subject premium_price'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.ModuleSettings'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: List module subscription prices
+      tags:
+      - premium
+    put:
+      consumes:
+      - application/json
+      description: Does not change subjects' premium_price. Subjects belong to a module
+        through subject.package
+      parameters:
+      - description: Module settings
+        in: body
+        name: settings
+        required: true
+        schema:
+          $ref: '#/definitions/models.ModuleSettings'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Set price and duration of one module subscription
+      tags:
+      - premium
   /web/premium/settings:
     get:
       produces:
@@ -7162,8 +7681,10 @@ paths:
         in: query
         name: type
         type: string
-      - description: 'Rating by: activity|test (default: activity). test = average
-          best percent per test'
+      - description: 'Rating by: activity|test (default: activity). activity = time
+          spent watching lessons and solving tests. test = average of the best percent
+          per test in the period; only users with at least 3 finished tests are ranked,
+          otherwise me is omitted'
         enum:
         - activity
         - test

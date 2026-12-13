@@ -75,6 +75,17 @@ type EndUserLessonReq struct {
 	LessonId string `json:"lesson_id"`
 }
 
+// LessonCompletePoints mavzu o'tilgan deb belgilanganda beriladigan ball (TZ 2.1).
+const LessonCompletePoints = 10
+
+// EndLessonRes awarded_points faqat birinchi marta 10, qayta belgilashda 0. total_points — foydalanuvchining jami bali.
+type EndLessonRes struct {
+	Message       string `json:"message" example:"Lesson ended"`
+	IsCompleted   bool   `json:"is_completed"`
+	AwardedPoints int    `json:"awarded_points" example:"10"`
+	TotalPoints   int    `json:"total_points" example:"120"`
+}
+
 type LessonMobileRes struct {
 	Id          string  `json:"id"`
 	Name        *string `json:"name"`
@@ -124,4 +135,6 @@ type SourceMobile struct {
 	VideoUrl *string `json:"video_url"`
 	Type     *string `json:"type"`
 	OrderNum *int    `json:"order_num"`
+	// PageCount konspekt (document) sahifalari soni, ixtiyoriy.
+	PageCount *int `json:"page_count"`
 }

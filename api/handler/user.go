@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	m "imed/pkg/models"
+	"imed/storage/postgres"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/exp/slog"
@@ -546,12 +548,12 @@ func (h *Handler) UpdateProfileUser(c *gin.Context) {
 
 // Delete godoc
 // @Summary Delete a profile
-// @Description Delete a profile
+// @Description Soft-deletes the account. Logging in again with the same phone number within restore_days (30) restores it with all progress; login responds with restored true. After that a login creates a new empty account. Active subscriptions are not cancelled
 // @Tags profile
 // @Accept json
 // @Produce json
 // @Security BearerAuth
-// @Success 200 {object} string "Profile deleted"
+// @Success 200 {object} models.DeleteProfileRes
 // @Failure 400 {object} string "Invalid request payload"
 // @Failure 500 {object} string "Server error"
 // @Router /mobile/user/delete/profile [delete]
@@ -576,7 +578,11 @@ func (h *Handler) DeleteProfileUser(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "profile deleted successfully"})
+	c.JSON(http.StatusOK, m.DeleteProfileRes{
+		Message:      "profile deleted successfully",
+		RestoreUntil: time.Now().AddDate(0, 0, postgres.AccountRestoreDays).Format(time.RFC3339),
+		RestoreDays:  postgres.AccountRestoreDays,
+	})
 }
 
 // Activity godoc
@@ -708,7 +714,7 @@ func (h *Handler) GetActivityStats(c *gin.Context) {
 // @Produce json
 // @Security BearerAuth
 // @Param type query string false "Filter type: day|week|month|year|total (default: total)" Enums(day,week,month,year,total)
-// @Param by query string false "Rating by: activity|test (default: activity). test = average best percent per test" Enums(activity,test)
+// @Param by query string false "Rating by: activity|test (default: activity). activity = time spent watching lessons and solving tests. test = average of the best percent per test in the period; only users with at least 3 finished tests are ranked, otherwise me is omitted" Enums(activity,test)
 // @Param limit query int false "Top list limit (default: 10, max: 100)"
 // @Success 200 {object} models.RatingResponse "Rating response"
 // @Failure 400 {object} string "Invalid request params"

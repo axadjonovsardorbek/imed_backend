@@ -32,6 +32,8 @@ type PremiumSettings struct {
 }
 
 type PremiumOrderBody struct {
+	// Module modul obunasi: fundamental | preclinical | clinical | all. Berilsa subject_id e'tiborga olinmaydi.
+	Module      string `json:"module"`
 	SubjectId   string `json:"subject_id"`
 	Package     string `json:"package"` // eski usul, subject_id bo'lmasa shu paketdagi fan olinadi
 	PromoCodeId string `json:"promocode_id"`
@@ -39,6 +41,7 @@ type PremiumOrderBody struct {
 
 type PremiumOrderReq struct {
 	UserId      string
+	Module      string
 	SubjectId   string
 	Package     string
 	PromoCodeId string
@@ -80,6 +83,8 @@ type PremiumInfoRes struct {
 	PremiumUntil *string              `json:"premium_until"`
 	IsUstoz      bool                 `json:"is_ustoz"`
 	Packages     []PremiumPackageInfo `json:"packages"`
+	// Modules narxi belgilangan modullar (bir nechta fan bitta obunada).
+	Modules []PremiumModuleInfo `json:"modules"`
 }
 
 type UstozBody struct {
@@ -104,3 +109,36 @@ const (
 	// VisibilityInsufficientHistory hozir qaytmaydi: kirishlar 3 tadan kam bo'lsa borlari tekshiriladi.
 	VisibilityInsufficientHistory = "insufficient_history"
 )
+
+// Modul obunasi (TZ 2.1, 3-bosqich): bitta to'lov bilan paketdagi barcha fanlar ochiladi.
+// "all" — barcha fanlar bitta obunada. To'lov Click orqali, muddat tugagach qayta to'lanadi.
+const ModuleAll = PackageAll
+
+var ModulePackages = []string{PackageFundamental, PackagePreclinical, PackageClinical, ModuleAll}
+
+func IsModulePackage(p string) bool {
+	for _, v := range ModulePackages {
+		if v == p {
+			return true
+		}
+	}
+	return false
+}
+
+// ModuleSettings admin belgilaydigan modul narxi. Price 0 bo'lsa modul sotuvda ko'rinmaydi.
+type ModuleSettings struct {
+	Module         string `json:"module" example:"fundamental"`
+	Price          int    `json:"price" example:"110000"`
+	DurationMonths int    `json:"duration_months" example:"1"`
+}
+
+// PremiumModuleInfo Premium ekranidagi modul kartochkasi.
+type PremiumModuleInfo struct {
+	Module         string   `json:"module" example:"fundamental"`
+	SubjectsCount  int      `json:"subjects_count" example:"6"`
+	Subjects       []string `json:"subjects"`
+	Price          int      `json:"price" example:"110000"`
+	DurationMonths int      `json:"duration_months" example:"1"`
+	IsActive       bool     `json:"is_active"`
+	Until          *string  `json:"until"`
+}

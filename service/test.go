@@ -86,8 +86,18 @@ func ParseTestExcel(file io.Reader) ([]m.TestQuestionBody, error) {
 	}
 	header := trimRow(rows[0])
 	answerCol := len(header) - 1
+	// Oxirgi ustun sarlavhasi "Izoh" bo'lsa, u savol izohi, to'g'ri javob undan oldingi ustunda.
+	explanationCol := -1
+	if answerCol >= 0 && isExplanationHeader(header[answerCol]) {
+		explanationCol = answerCol
+		answerCol--
+	}
+	lastCol := answerCol
+	if explanationCol > 0 {
+		lastCol = explanationCol
+	}
 	if answerCol < 3 {
-		return nil, fmt.Errorf("header must be: question | A | B | ... | correct answer")
+		return nil, fmt.Errorf("header must be: question | A | B | ... | correct answer | explanation (optional)")
 	}
 
 	var (
@@ -100,11 +110,11 @@ func ParseTestExcel(file io.Reader) ([]m.TestQuestionBody, error) {
 		if len(cells) == 0 {
 			continue
 		}
-		if len(cells) > answerCol+1 {
+		if len(cells) > lastCol+1 {
 			errs = append(errs, fmt.Sprintf("row %d: more columns than header", line))
 			continue
 		}
-		for len(cells) <= answerCol {
+		for len(cells) <= lastCol {
 			cells = append(cells, "")
 		}
 
@@ -124,6 +134,9 @@ func ParseTestExcel(file io.Reader) ([]m.TestQuestionBody, error) {
 		correctIdx := int(answer[0] - 'A')
 
 		q := m.TestQuestionBody{Text: cells[0]}
+		if explanationCol > 0 {
+			q.Explanation = cells[explanationCol]
+		}
 		gap := false
 		for j, text := range optionCells {
 			if text == "" {
@@ -148,6 +161,14 @@ func ParseTestExcel(file io.Reader) ([]m.TestQuestionBody, error) {
 	return questions, nil
 }
 
+func isExplanationHeader(h string) bool {
+	switch strings.ToLower(strings.TrimSpace(h)) {
+	case "izoh", "explanation", "пояснение", "объяснение":
+		return true
+	}
+	return false
+}
+
 // trimRow kataklarni tozalaydi va oxiridagi bo'sh kataklarni olib tashlaydi.
 func trimRow(row []string) []string {
 	cells := make([]string, 0, len(row))
@@ -165,9 +186,9 @@ func (s *TestService) ImportTemplate() (*excelize.File, error) {
 	f := excelize.NewFile()
 	sheet := f.GetSheetName(0)
 	rows := [][]interface{}{
-		{"Savol", "A", "B", "C", "D", "To'g'ri javob"},
-		{"Yurak nechta kameradan iborat?", "2", "3", "4", "5", "C"},
-		{"Eng katta organ qaysi?", "Jigar", "Teri", "O'pka", "", "B"},
+		{"Savol", "A", "B", "C", "D", "To'g'ri javob", "Izoh"},
+		{"Yurak nechta kameradan iborat?", "2", "3", "4", "5", "C", "2 ta bo'lmacha va 2 ta qorincha."},
+		{"Eng katta organ qaysi?", "Jigar", "Teri", "O'pka", "", "B", ""},
 	}
 	for i, r := range rows {
 		cell, _ := excelize.CoordinatesToCellName(1, i+1)

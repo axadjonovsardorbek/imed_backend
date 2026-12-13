@@ -32,14 +32,19 @@ type Clients struct {
 	Push         *service.PushService
 	Test         *service.TestService
 	Premium      *service.PremiumService
+	Search       *service.SearchService
+	Public       *service.PublicService
 }
 
 func NewClients(cfg *config.Config, conn *postgres.Storage, rdb *redis.Client, pushClient *push.Client, s3Svc *s3.S3Service) (*Clients, error) {
 	pushSvc := service.NewPushService(conn, pushClient, cfg.AUTO_CONTENT_PUSH)
+	searchSvc := service.NewSearchService(conn)
 	return &Clients{
 		Push:         pushSvc,
 		Test:         service.NewTestService(conn),
 		Premium:      service.NewPremiumService(conn, rdb),
+		Search:       searchSvc,
+		Public:       service.NewPublicService(conn, searchSvc),
 		Admin:        service.NewAdminService(conn),
 		About:        service.NewAboutService(conn, rdb),
 		Banner:       service.NewBannerService(conn, rdb, pushSvc),
