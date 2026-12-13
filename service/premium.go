@@ -122,3 +122,25 @@ func (s *PremiumService) Visibility(ctx context.Context, userId, country string)
 	res.Reason = m.VisibilityOK
 	return res, nil
 }
+
+// ForCourse kurs qaysi premium paketga kirishini aytadi. Paketlar GET /mobile/premium
+// bilan bir xil ro'yxatdan olinadi, shuning uchun subject_id o'sha kartochkaga mos keladi.
+func (s *PremiumService) ForCourse(ctx context.Context, userId, courseId, lang string) (*m.PremiumForCourseRes, error) {
+	res := &m.PremiumForCourseRes{CourseId: courseId}
+	subjectId, err := s.storage.PremiumS.CourseSubject(ctx, courseId)
+	if err != nil || subjectId == "" {
+		return res, err
+	}
+	packages, err := s.storage.PremiumS.ListSubjects(ctx, userId, lang)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range packages {
+		if p.SubjectId == subjectId {
+			id, price, active := p.SubjectId, p.Price, p.IsActive
+			res.SubjectId, res.Name, res.Price, res.IsActive = &id, p.Name, &price, &active
+			break
+		}
+	}
+	return res, nil
+}

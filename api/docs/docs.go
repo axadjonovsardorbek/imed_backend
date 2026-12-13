@@ -1381,6 +1381,59 @@ const docTemplate = `{
                 }
             }
         },
+        "/mobile/premium/for-course": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "subject_id matches a card in packages of GET /mobile/premium. subject_id is null when the course is in no package (free or sold separately)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "premium"
+                ],
+                "summary": "Which premium package contains the course",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Course ID",
+                        "name": "course_id",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "default": "uz",
+                        "description": "Language (uz|ru|en)",
+                        "name": "Accept-Language",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/models.PremiumForCourseRes"
+                        }
+                    },
+                    "400": {
+                        "description": "course_id is required",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "course not found",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/mobile/premium/order": {
             "post": {
                 "security": [
@@ -9957,6 +10010,26 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "until": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.PremiumForCourseRes": {
+            "type": "object",
+            "properties": {
+                "course_id": {
+                    "type": "string"
+                },
+                "is_active": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "integer"
+                },
+                "subject_id": {
                     "type": "string"
                 }
             }

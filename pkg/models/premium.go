@@ -142,3 +142,13 @@ type PremiumModuleInfo struct {
 	IsActive       bool     `json:"is_active"`
 	Until          *string  `json:"until"`
 }
+
+// PremiumForCourseRes kurs qaysi premium paketga (fanga) kiradi. Kurs hech qaysi paketga
+// kirmasa SubjectId null, qolgan maydonlar yuborilmaydi.
+type PremiumForCourseRes struct {
+	CourseId  string  `json:"course_id"`
+	SubjectId *string `json:"subject_id"`
+	Name      *string `json:"name,omitempty"`
+	Price     *int    `json:"price,omitempty"`
+	IsActive  *bool   `json:"is_active,omitempty"`
+}

@@ -223,6 +223,7 @@ type PremiumI interface {
 	UpdateSettings(ctx context.Context, req *m.PremiumSettings) (*m.Void, error)
 	GetStatus(ctx context.Context, userId, lang string) (*m.AccessStatus, error)
 	ListSubjects(ctx context.Context, userId, lang string) ([]m.PremiumPackageInfo, error)
+	CourseSubject(ctx context.Context, courseId string) (string, error)
 	SubjectPrice(ctx context.Context, subjectId, pkg string) (id string, price, months int, err error)
 	CreateOrder(ctx context.Context, req *m.PremiumOrderReq) (*m.OrderCreateRes, error)
 	SetUstoz(ctx context.Context, req *m.UstozReq) (*m.Void, error)

@@ -19,6 +19,7 @@ var (
 	ErrInvalidPackage       = errors.New("package must be one of: fundamental, preclinical, clinical")
 	ErrInvalidSubject       = errors.New("subject_id is required")
 	ErrInvalidModule        = errors.New("module must be one of: fundamental, preclinical, clinical, all")
+	ErrCourseNotFound       = errors.New("course not found")
 )
 
 type PremiumRepo struct {
@@ -485,4 +486,22 @@ func (r *PremiumRepo) ListModules(ctx context.Context, userId, lang string) ([]m
 		res = append(res, info)
 	}
 	return res, nil
+}
+
+// CourseSubject kursning fani. Kurs yo'q bo'lsa ErrCourseNotFound, fani bo'lmasa bo'sh satr.
+func (r *PremiumRepo) CourseSubject(ctx context.Context, courseId string) (string, error) {
+	if _, err := uuid.Parse(courseId); err != nil {
+		return "", ErrCourseNotFound
+	}
+	var subjectId sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+	SELECT subject_id::text FROM courses WHERE id = $1 AND deleted_at = 0
+	`, courseId).Scan(&subjectId)
+	if err == sql.ErrNoRows {
+		return "", ErrCourseNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("error while getting course subject: %w", err)
+	}
+	return subjectId.String, nil
 }

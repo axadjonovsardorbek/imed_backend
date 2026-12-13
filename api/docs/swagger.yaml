@@ -1132,6 +1132,19 @@ definitions:
       until:
         type: string
     type: object
+  models.PremiumForCourseRes:
+    properties:
+      course_id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      price:
+        type: integer
+      subject_id:
+        type: string
+    type: object
   models.PremiumInfoRes:
     properties:
       is_premium:
@@ -3343,6 +3356,41 @@ paths:
       security:
       - BearerAuth: []
       summary: Premium modules (subjects with premium price) and current user status
+      tags:
+      - premium
+  /mobile/premium/for-course:
+    get:
+      description: subject_id matches a card in packages of GET /mobile/premium. subject_id
+        is null when the course is in no package (free or sold separately)
+      parameters:
+      - description: Course ID
+        in: query
+        name: course_id
+        required: true
+        type: string
+      - default: uz
+        description: Language (uz|ru|en)
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.PremiumForCourseRes'
+        "400":
+          description: course_id is required
+          schema:
+            type: string
+        "404":
+          description: course not found
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Which premium package contains the course
       tags:
       - premium
   /mobile/premium/order:

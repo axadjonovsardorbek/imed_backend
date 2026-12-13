@@ -123,6 +123,41 @@ func (h *Handler) SetUserUstoz(c *gin.Context) {
 	c.JSON(200, gin.H{"message": "ustoz updated successfully"})
 }
 
+// GetPremiumForCourse godoc
+// @Summary Which premium package contains the course
+// @Description subject_id matches a card in packages of GET /mobile/premium. subject_id is null when the course is in no package (free or sold separately)
+// @Tags premium
+// @Produce json
+// @Param course_id query string true "Course ID"
+// @Param Accept-Language header string false "Language (uz|ru|en)" default(uz)
+// @Success 200 {object} models.PremiumForCourseRes
+// @Failure 400 {object} string "course_id is required"
+// @Failure 404 {object} string "course not found"
+// @Security BearerAuth
+// @Router /mobile/premium/for-course [get]
+func (h *Handler) GetPremiumForCourse(c *gin.Context) {
+	userId := claimData(c, "user_id")
+	if userId == "" {
+		return
+	}
+	courseId := strings.TrimSpace(c.Query("course_id"))
+	if courseId == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"message": "course_id is required"})
+		return
+	}
+	res, err := h.Clients.Premium.ForCourse(context.Background(), userId, courseId, getLanguage(c))
+	if errors.Is(err, postgres.ErrCourseNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"message": err.Error()})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
+		smssender(c, err, http.StatusBadRequest)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 // GetPremiumInfo godoc
 // @Summary Premium modules (subjects with premium price) and current user status
 // @Description packages: every subject whose premium_price > 0, with its courses, price and is_active/until for the user. modules: module subscriptions with a price (several subjects in one payment) and is_active/until for the user
