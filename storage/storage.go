@@ -130,7 +130,8 @@ type NotificationI interface {
 	GetAll(req *m.NotificationGetListReq) (*m.PaginationResponse, *m.MasterNotificationList, error)
 	Update(req *m.MasterNotificationUpdateReq) (*m.Void, error)
 	Delete(req *m.ById) (*m.Void, error)
-	UserNotifications(req *m.NotificationGetListReq) (*m.PaginationResponse, *m.UserNotificationList, error)
+	UserNotifications(req *m.NotificationGetListReq) (*m.UserNotificationPageRes, *m.UserNotificationList, error)
+	UnreadCount(ctx context.Context, userId string) (int, error)
 	MarkAsRead(req *m.NotificationMarkReadReq) (*m.Void, error)
 	MarkAllAsRead(userId string) (int64, error)
 }

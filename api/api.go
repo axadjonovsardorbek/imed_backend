@@ -355,6 +355,7 @@ func NewApi(h *handler.Handler, rdb *redis.Client, cf *config.Config) *gin.Engin
 			notification.PUT("/:id/read", h.ReadNotification)
 			notification.PUT("/read-all", h.ReadAllNotifications)
 			notification.GET("/user", h.GetAllUserNotifications)
+			notification.GET("/unread-count", h.GetUnreadNotificationCount)
 		}
 
 		tariff := mobile.Group("/tariff").Use(mid.NewAuth(enforcer, rdb), lastSeen)

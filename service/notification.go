@@ -136,12 +136,12 @@ func (s *NotificationService) Delete(ctx context.Context, req *m.ById) (*m.Void,
 	return res, nil
 }
 
-func (s *NotificationService) UserNotifications(ctx context.Context, req *m.NotificationGetListReq) (*m.PaginationResponse, *m.UserNotificationList, error) {
+func (s *NotificationService) UserNotifications(ctx context.Context, req *m.NotificationGetListReq) (*m.UserNotificationPageRes, *m.UserNotificationList, error) {
 
 	version := s.getVersion()
 
 	key := fmt.Sprintf(
-		"notification:user:v%s_lang:%s_user:%s_read:%s_page:%d_limit:%d",
+		"notification:user2:v%s_lang:%s_user:%s_read:%s_page:%d_limit:%d",
 		version,
 		req.Language,
 		req.UserId,
@@ -152,7 +152,7 @@ func (s *NotificationService) UserNotifications(ctx context.Context, req *m.Noti
 
 	if s.rdb != nil {
 		if b, err := s.rdb.Get(context.Background(), key).Bytes(); err == nil && len(b) > 0 {
-			var cached m.PaginationResponse
+			var cached m.UserNotificationPageRes
 			if err := json.Unmarshal(b, &cached); err == nil {
 				return &cached, nil, nil
 			}
@@ -200,4 +200,9 @@ func (s *NotificationService) bumpVersion() {
 	if s.rdb != nil {
 		_ = s.rdb.Incr(context.Background(), "notification:version").Err()
 	}
+}
+
+// UnreadCount keshsiz: bitta yengil COUNT, badge har doim aniq bo'lsin.
+func (s *NotificationService) UnreadCount(ctx context.Context, userId string) (int, error) {
+	return s.storage.NotificationS.UnreadCount(ctx, userId)
 }

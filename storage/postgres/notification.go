@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -346,39 +347,44 @@ func (r *NotificationRepo) Delete(req *m.ById) (*m.Void, error) {
 	return nil, nil
 }
 
-func (r *NotificationRepo) UserNotifications(req *m.NotificationGetListReq) (*m.PaginationResponse, *m.UserNotificationList, error) {
+// UserNotifications foydalanuvchi bildirishnomalari. Filter.Limit > 0 bo'lsa sahifalanadi
+// (Filter.Page — offset), aks holda eski ilovalar uchun hammasi qaytadi.
+func (r *NotificationRepo) UserNotifications(req *m.NotificationGetListReq) (*m.UserNotificationPageRes, *m.UserNotificationList, error) {
+	where := " WHERE n.user_id = $2"
+	args := []interface{}{req.Language, req.UserId}
+	switch req.IsRead {
+	case "true":
+		where += " AND n.is_read IS TRUE"
+	case "false":
+		where += " AND n.is_read IS NOT TRUE"
+	}
+
+	var total, unread int
+	err := r.db.QueryRow(`
+	SELECT
+		(SELECT COUNT(*) FROM user_notifications n`+strings.Replace(where, "$2", "$1", 1)+`),
+		(SELECT COUNT(*) FROM user_notifications n WHERE n.user_id = $1 AND n.is_read IS NOT TRUE)
+	`, req.UserId).Scan(&total, &unread)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error while counting notifications: %w", err)
+	}
+
 	query := `
-	SELECT 
-		COUNT(n.id) OVER() AS total_count,
+	SELECT
 		n.id,
-		n.is_read,
-		m.id,
+		COALESCE(n.is_read, false),
 		m.title->> $1,
 		m.message->> $1,
 		n.created_at,
 		n.updated_at
-	FROM
-		user_notifications n
-	JOIN
-		master_notifications m ON n.master_notification_id = m.id
-	WHERE
-		n.user_id = $2
-	`
-
-	var args []interface{}
-	args = append(args, req.Language, req.UserId)
-
-	if req.IsRead != "" && req.IsRead != "string" {
-		if req.IsRead == "true" {
-			query += fmt.Sprintf(" AND n.is_read = $%d", len(args)+1)
-			args = append(args, true)
-		} else if req.IsRead == "false" {
-			query += fmt.Sprintf(" AND n.is_read = $%d", len(args)+1)
-			args = append(args, false)
-		}
+	FROM user_notifications n
+	JOIN master_notifications m ON n.master_notification_id = m.id` + where + `
+	ORDER BY n.created_at DESC`
+	paged := req.Filter.Limit > 0
+	if paged {
+		args = append(args, req.Filter.Limit, req.Filter.Page)
+		query += fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 	}
-
-	query += " ORDER BY n.created_at DESC"
 
 	rows, err := r.db.Query(query, args...)
 	if err != nil {
@@ -386,37 +392,50 @@ func (r *NotificationRepo) UserNotifications(req *m.NotificationGetListReq) (*m.
 	}
 	defer rows.Close()
 
-	notifications := m.UserNotificationList{}
-
+	notifications := m.UserNotificationList{Notifications: []*m.UserNotificationRes{}, Count: total}
 	for rows.Next() {
-
 		notification := m.UserNotificationRes{}
-		var totalCount int
-		var master_notification_id string
-
-		err := rows.Scan(
-			&totalCount,
+		if err := rows.Scan(
 			&notification.Id,
 			&notification.IsRead,
-			&master_notification_id,
 			&notification.Title,
 			&notification.Message,
 			&notification.CreatedAt,
 			&notification.UpdatedAt,
-		)
-
-		if err != nil {
+		); err != nil {
 			return nil, nil, fmt.Errorf("error while scanning notification row: %w", err)
 		}
-
 		notifications.Notifications = append(notifications.Notifications, &notification)
-		notifications.Count = totalCount
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
 	}
 
-	response := m.NewPaginationResponse(m.Pagination{Limit: notifications.Count}, notifications.Count, notifications.Notifications)
-
-	return &response, &notifications, nil
+	filter := req.Filter
+	if !paged {
+		filter = m.Pagination{Limit: total}
+	}
+	res := &m.UserNotificationPageRes{UnreadCount: unread}
+	if total > 0 {
+		res.PaginationResponse = m.NewPaginationResponse(filter, total, notifications.Notifications)
+	} else {
+		res.PaginationResponse = m.NewPaginationResponse(filter, 0, nil)
+	}
+	return res, &notifications, nil
 }
+
+// UnreadCount foydalanuvchining hamma o'qilmagan bildirishnomalari soni.
+func (r *NotificationRepo) UnreadCount(ctx context.Context, userId string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `
+	SELECT COUNT(*) FROM user_notifications WHERE user_id = $1 AND is_read IS NOT TRUE
+	`, userId).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("error while counting unread notifications: %w", err)
+	}
+	return n, nil
+}
+
 func (r *NotificationRepo) MarkAsRead(req *m.NotificationMarkReadReq) (*m.Void, error) {
 
 	query := `

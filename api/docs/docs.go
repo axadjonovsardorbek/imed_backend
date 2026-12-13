@@ -1175,6 +1175,40 @@ const docTemplate = `{
                 }
             }
         },
+        "/mobile/notification/unread-count": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Counts every unread notification of the user, independent of paging",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notification"
+                ],
+                "summary": "Unread notifications count of the current user (badge)",
+                "responses": {
+                    "200": {
+                        "description": "unread_count",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/mobile/notification/user": {
             "get": {
                 "security": [
@@ -1201,6 +1235,18 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "integer",
+                        "description": "Page, from 1",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (max 100). Without limit every notification is returned, as old app versions expect",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "default": "uz",
                         "description": "Language (uz|ru|en)",
@@ -1212,7 +1258,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/models.UserNotificationList"
+                            "$ref": "#/definitions/models.UserNotificationPageRes"
                         }
                     },
                     "400": {
@@ -12185,40 +12231,30 @@ const docTemplate = `{
                 }
             }
         },
-        "models.UserNotificationList": {
+        "models.UserNotificationPageRes": {
             "type": "object",
             "properties": {
-                "count": {
-                    "type": "integer"
-                },
-                "notifications": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/models.UserNotificationRes"
-                    }
-                }
-            }
-        },
-        "models.UserNotificationRes": {
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "is_read": {
+                "data": {},
+                "has_next": {
                     "type": "boolean"
                 },
-                "message": {
-                    "type": "string"
+                "has_previous": {
+                    "type": "boolean"
                 },
-                "title": {
-                    "type": "string"
+                "limit": {
+                    "type": "integer"
                 },
-                "updated_at": {
-                    "type": "string"
+                "page": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "total_pages": {
+                    "type": "integer"
+                },
+                "unread_count": {
+                    "type": "integer"
                 }
             }
         },

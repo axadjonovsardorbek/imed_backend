@@ -69,3 +69,10 @@ type MasterNotificationUpdateReq struct {
 	Title   string `json:"title"`
 	Message string `json:"message"`
 }
+
+// UserNotificationPageRes foydalanuvchi bildirishnomalari sahifasi. unread_count sahifaga
+// bog'liq emas: foydalanuvchining hamma o'qilmagan xabarlari soni.
+type UserNotificationPageRes struct {
+	PaginationResponse
+	UnreadCount int `json:"unread_count"`
+}

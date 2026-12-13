@@ -2465,29 +2465,23 @@ definitions:
       phone_number:
         type: string
     type: object
-  models.UserNotificationList:
+  models.UserNotificationPageRes:
     properties:
-      count:
-        type: integer
-      notifications:
-        items:
-          $ref: '#/definitions/models.UserNotificationRes'
-        type: array
-    type: object
-  models.UserNotificationRes:
-    properties:
-      created_at:
-        type: string
-      id:
-        type: string
-      is_read:
+      data: {}
+      has_next:
         type: boolean
-      message:
-        type: string
-      title:
-        type: string
-      updated_at:
-        type: string
+      has_previous:
+        type: boolean
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+      unread_count:
+        type: integer
     type: object
   models.UserRes:
     properties:
@@ -3322,6 +3316,27 @@ paths:
       summary: Mark all notifications of the current user as read
       tags:
       - notification
+  /mobile/notification/unread-count:
+    get:
+      description: Counts every unread notification of the user, independent of paging
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: unread_count
+          schema:
+            additionalProperties:
+              type: integer
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Unread notifications count of the current user (badge)
+      tags:
+      - notification
   /mobile/notification/user:
     get:
       consumes:
@@ -3332,6 +3347,15 @@ paths:
         in: query
         name: is_read
         type: boolean
+      - description: Page, from 1
+        in: query
+        name: page
+        type: integer
+      - description: Page size (max 100). Without limit every notification is returned,
+          as old app versions expect
+        in: query
+        name: limit
+        type: integer
       - default: uz
         description: Language (uz|ru|en)
         in: header
@@ -3343,7 +3367,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/models.UserNotificationList'
+            $ref: '#/definitions/models.UserNotificationPageRes'
         "400":
           description: Bad Request
           schema:

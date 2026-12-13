@@ -244,8 +244,10 @@ func (h *Handler) DeleteNotification(c *gin.Context) {
 // @Accept  json
 // @Produce  json
 // @Param is_read query bool false "Is Read"
+// @Param page query int false "Page, from 1"
+// @Param limit query int false "Page size (max 100). Without limit every notification is returned, as old app versions expect"
 // @Param Accept-Language header string false "Language (uz|ru|en)" default(uz)
-// @Success 200 {object} models.UserNotificationList
+// @Success 200 {object} models.UserNotificationPageRes
 // @Failure 400 {object} string
 // @Failure 500 {object} string
 // @Security BearerAuth
@@ -265,6 +267,16 @@ func (h *Handler) GetAllUserNotifications(c *gin.Context) {
 		IsRead:   is_read,
 		Language: lang,
 	}
+	if limit := c.Query("limit"); limit != "" {
+		p := m.ParsePagination(limit, c.Query("page"))
+		if p.Limit <= 0 || p.Limit > 100 {
+			p.Limit = 100
+		}
+		if p.Page < 0 {
+			p.Page = 0
+		}
+		req.Filter = p
+	}
 
 	slog.Info("Get all notification with filtes", req)
 	data, _, err := h.Clients.Notification.UserNotifications(context.Background(), req)
@@ -279,6 +291,30 @@ func (h *Handler) GetAllUserNotifications(c *gin.Context) {
 
 	slog.Info("Notifications retrieved successfully")
 	c.JSON(200, data)
+}
+
+// GetUnreadNotificationCount godoc
+// @Summary Unread notifications count of the current user (badge)
+// @Description Counts every unread notification of the user, independent of paging
+// @Tags notification
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]int "unread_count"
+// @Failure 400 {object} string
+// @Router /mobile/notification/unread-count [get]
+func (h *Handler) GetUnreadNotificationCount(c *gin.Context) {
+	userId := claimData(c, "user_id")
+	if userId == "" {
+		return
+	}
+	n, err := h.Clients.Notification.UnreadCount(context.Background(), userId)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"message": err.Error()})
+		smssender(c, err, http.StatusBadRequest)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"unread_count": n})
 }
 
 // ReadAllNotifications godoc
