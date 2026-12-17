@@ -154,6 +154,8 @@ func smsErrorStatus(err error) int {
 		return http.StatusTooManyRequests
 	case errors.Is(err, service.ErrInvalidPhone), errors.Is(err, service.ErrSmsCodeWrong), errors.Is(err, service.ErrSmsCodeExpired):
 		return http.StatusBadRequest
+	case errors.Is(err, service.ErrSmsSendFailed):
+		return http.StatusBadGateway
 	}
 	slog.Error("sms auth failed", "err", err)
 	return http.StatusInternalServerError

@@ -40,6 +40,12 @@ type Config struct {
 	TARIFF_SALES_CLOSED bool
 	// SMS_DEFAULT_OTP SMS provayder ulanguncha hamma raqamga shu kod qabul qilinadi, SMS yuborilmaydi.
 	SMS_DEFAULT_OTP string
+	// Eskiz SMS shlyuzi. ESKIZ_EMAIL va ESKIZ_PASSWORD berilmasa SMS yuborilmaydi, kod SMS_DEFAULT_OTP bo'ladi.
+	ESKIZ_EMAIL    string
+	ESKIZ_PASSWORD string
+	ESKIZ_FROM     string
+	// SMS_TEMPLATE matnida %s kod o'rniga qo'yiladi. Eskiz'da tasdiqlangan shablon bilan bir xil bo'lishi kerak.
+	SMS_TEMPLATE string
 	// SMS kirish cheklovlari. Dev'da test uchun oshiriladi, prod'da default qoladi.
 	SMS_RESEND_AFTER_SEC int
 	SMS_DAILY_LIMIT      int
@@ -85,6 +91,10 @@ func Load() Config {
 	config.AUTO_CONTENT_PUSH = cast.ToBool(coalesce("AUTO_CONTENT_PUSH", false))
 	config.TARIFF_SALES_CLOSED = cast.ToBool(coalesce("TARIFF_SALES_CLOSED", false))
 	config.SMS_DEFAULT_OTP = cast.ToString(coalesce("SMS_DEFAULT_OTP", "111111"))
+	config.ESKIZ_EMAIL = cast.ToString(coalesce("ESKIZ_EMAIL", ""))
+	config.ESKIZ_PASSWORD = cast.ToString(coalesce("ESKIZ_PASSWORD", ""))
+	config.ESKIZ_FROM = cast.ToString(coalesce("ESKIZ_FROM", "4546"))
+	config.SMS_TEMPLATE = cast.ToString(coalesce("SMS_TEMPLATE", "iMed ilovasiga kirish kodi: %s"))
 	config.SMS_RESEND_AFTER_SEC = cast.ToInt(coalesce("SMS_RESEND_AFTER_SEC", 60))
 	config.SMS_DAILY_LIMIT = cast.ToInt(coalesce("SMS_DAILY_LIMIT", 10))
 	config.SMS_MAX_ATTEMPTS = cast.ToInt(coalesce("SMS_MAX_ATTEMPTS", 5))

@@ -11,6 +11,7 @@ import (
 	st "imed/storage/postgres"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -329,6 +330,7 @@ var (
 	ErrSmsCodeExpired     = errors.New("code expired")
 	ErrSmsCodeWrong       = errors.New("invalid code")
 	ErrSmsTooManyAttempts = errors.New("too many attempts")
+	ErrSmsSendFailed      = errors.New("sms send failed")
 )
 
 // NormalizePhone raqamni +998XXXXXXXXX ko'rinishiga keltiradi: 901234567, 998901234567 va
@@ -379,13 +381,26 @@ func (s *UserService) SmsSend(ctx context.Context, req *m.SmsSendReq) (*m.SmsSen
 	}
 
 	code := cfg.SMS_DEFAULT_OTP
+	sendReal := cfg.ESKIZ_EMAIL != "" && cfg.ESKIZ_PASSWORD != "" && !isFixedOtpPhone(phone, cfg.RESTRICTED_PHONES)
+	if sendReal {
+		code = helper.GenerateOtp()
+	}
 	pipe := s.rdb.TxPipeline()
 	pipe.Set(ctx, "sms:otp:"+phone, code, smsOtpTTL)
 	pipe.Del(ctx, "sms:try:"+phone)
 	if _, err := pipe.Exec(ctx); err != nil {
 		return nil, fmt.Errorf("failed to save verification code: %w", err)
 	}
-	slog.Info("otp issued", "type", "sms")
+	if sendReal {
+		if err := eskizClient(cfg).Send(ctx, phone, fmt.Sprintf(cfg.SMS_TEMPLATE, code)); err != nil {
+			// Kod yetib bormadi: kutish vaqti va kunlik hisob qaytariladi, qayta so'rash mumkin bo'lsin.
+			s.rdb.Del(ctx, "sms:otp:"+phone, "sms:cd:"+phone)
+			s.rdb.Decr(ctx, dayKey)
+			slog.Error("sms send failed", "err", err)
+			return nil, ErrSmsSendFailed
+		}
+	}
+	slog.Info("otp issued", "type", "sms", "real", sendReal)
 	return &m.SmsSendRes{
 		Message:        "code sent",
 		ResendAfterSec: cfg.SMS_RESEND_AFTER_SEC,
@@ -418,4 +433,27 @@ func (s *UserService) SmsVerify(ctx context.Context, req *m.SmsVerifyReq) (*m.Sm
 	}
 	s.rdb.Del(ctx, "sms:otp:"+phone, "sms:try:"+phone)
 	return s.storage.UserS.PhoneLogin(ctx, phone)
+}
+
+var (
+	eskizOnce sync.Once
+	eskiz     *helper.Eskiz
+)
+
+func eskizClient(cfg config.Config) *helper.Eskiz {
+	eskizOnce.Do(func() {
+		eskiz = &helper.Eskiz{Email: cfg.ESKIZ_EMAIL, Password: cfg.ESKIZ_PASSWORD, From: cfg.ESKIZ_FROM}
+	})
+	return eskiz
+}
+
+// isFixedOtpPhone store review akkauntlari (RESTRICTED_PHONES) SMS olmaydi, kod doim SMS_DEFAULT_OTP.
+func isFixedOtpPhone(phone, list string) bool {
+	d := strings.TrimPrefix(phone, "+")
+	for _, p := range strings.Split(list, ",") {
+		if strings.TrimPrefix(strings.TrimSpace(p), "+") == d && d != "" {
+			return true
+		}
+	}
+	return false
 }
