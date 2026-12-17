@@ -94,7 +94,7 @@ func Load() Config {
 	config.ESKIZ_EMAIL = cast.ToString(coalesce("ESKIZ_EMAIL", ""))
 	config.ESKIZ_PASSWORD = cast.ToString(coalesce("ESKIZ_PASSWORD", ""))
 	config.ESKIZ_FROM = cast.ToString(coalesce("ESKIZ_FROM", "4546"))
-	config.SMS_TEMPLATE = cast.ToString(coalesce("SMS_TEMPLATE", "iMed ilovasiga kirish kodi: %s"))
+	config.SMS_TEMPLATE = cast.ToString(coalesce("SMS_TEMPLATE", "TibMentor ilovasiga kirish kodi: %s"))
 	config.SMS_RESEND_AFTER_SEC = cast.ToInt(coalesce("SMS_RESEND_AFTER_SEC", 60))
 	config.SMS_DAILY_LIMIT = cast.ToInt(coalesce("SMS_DAILY_LIMIT", 10))
 	config.SMS_MAX_ATTEMPTS = cast.ToInt(coalesce("SMS_MAX_ATTEMPTS", 5))
