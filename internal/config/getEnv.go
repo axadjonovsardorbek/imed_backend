@@ -20,6 +20,13 @@ type Config struct {
 
 	REDIS_HOST string
 	REDIS_PORT string
+	// CACHE_PREFIX bitta Redis'dagi ikkinchi backend uchun: cache kalitlari shu prefiks bilan yoziladi,
+	// versiya, OTP va sessiya kalitlari esa umumiy qoladi. Bo'sh: prefiks yo'q.
+	CACHE_PREFIX string
+	// BOT_ENABLED va JOBS_ENABLED: bitta bazadagi ikkinchi backend'da o'chiriladi
+	// (Telegram polling to'qnashmasligi va push ikki marta ketmasligi uchun).
+	BOT_ENABLED  bool
+	JOBS_ENABLED bool
 
 	NEW_BOT_TOKEN     string
 	BOT_TOKEN         string
@@ -109,6 +116,9 @@ func Load() Config {
 
 	config.REDIS_HOST = cast.ToString(coalesce("REDIS_HOST", "redis"))
 	config.REDIS_PORT = cast.ToString(coalesce("REDIS_PORT", ":1111"))
+	config.CACHE_PREFIX = cast.ToString(coalesce("CACHE_PREFIX", ""))
+	config.BOT_ENABLED = cast.ToBool(coalesce("BOT_ENABLED", true))
+	config.JOBS_ENABLED = cast.ToBool(coalesce("JOBS_ENABLED", true))
 
 	config.NEW_BOT_TOKEN = cast.ToString(coalesce("NEW_BOT_TOKEN", "token"))
 	config.BOT_TOKEN = cast.ToString(coalesce("BOT_TOKEN", "token"))

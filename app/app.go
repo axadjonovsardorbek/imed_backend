@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"imed/internal/helper"
 	"log"
 	"log/slog"
 	"runtime/debug"
@@ -29,6 +30,8 @@ func Run(cf *config.Config) {
 	rdb := redis.NewClient(&redis.Options{
 		Addr: rAddr,
 	})
+
+	helper.AddRedisPrefix(rdb, cf.CACHE_PREFIX)
 
 	_, err := rdb.Ping(context.Background()).Result()
 	if err != nil {
@@ -77,24 +80,28 @@ func Run(cf *config.Config) {
 
 	// Bot alohida goroutine'da ishlaydi: undagi panic butun serverni o'ldirmasligi
 	// uchun recover qilinadi (bot to'xtaydi, API ishlashda davom etadi).
-	go func() {
-		defer func() {
-			if rec := recover(); rec != nil {
-				slog.Error("bot goroutine panicked", "panic", rec, "stack", string(debug.Stack()))
-			}
+	if cf.BOT_ENABLED {
+		go func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					slog.Error("bot goroutine panicked", "panic", rec, "stack", string(debug.Stack()))
+				}
+			}()
+			bot.BotAuth(cf)
 		}()
-		bot.BotAuth(cf)
-	}()
+	}
 
 	// 24 soat kirmaganlarga eslatma (T-05)
-	go func() {
-		defer func() {
-			if rec := recover(); rec != nil {
-				slog.Error("inactive reminder goroutine panicked", "panic", rec, "stack", string(debug.Stack()))
-			}
+	if cf.JOBS_ENABLED {
+		go func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					slog.Error("inactive reminder goroutine panicked", "panic", rec, "stack", string(debug.Stack()))
+				}
+			}()
+			services.Push.RunInactiveReminder(ctx, 15*time.Minute)
 		}()
-		services.Push.RunInactiveReminder(ctx, 15*time.Minute)
-	}()
+	}
 
 	router := api.NewApi(handlers, rdb, cf)
 	log.Println("Server is running on port ", cf)
