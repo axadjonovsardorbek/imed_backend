@@ -74,6 +74,7 @@ func (r *AppRouteRepo) GetById(req *m.ById) (*m.AppRouteRes, error) {
 		payment_min_version,
 		buy_course,
 		feedback_url,
+		base_url,
 		created_at,
 		updated_at
 	FROM
@@ -100,6 +101,7 @@ func (r *AppRouteRepo) GetById(req *m.ById) (*m.AppRouteRes, error) {
 		&app_route.PaymentMinVersion,
 		&app_route.BuyCourse,
 		&app_route.FeedbackUrl,
+		&app_route.BaseUrl,
 		&app_route.CreatedAt,
 		&app_route.UpdatedAt,
 	)
@@ -134,6 +136,7 @@ func (r *AppRouteRepo) GetAll(req *m.AppRouteGetListReq) (*m.PaginationResponse,
 		payment_min_version,
 		buy_course,
 		feedback_url,
+		base_url,
 		created_at,
 		updated_at
 	FROM
@@ -173,6 +176,7 @@ func (r *AppRouteRepo) GetAll(req *m.AppRouteGetListReq) (*m.PaginationResponse,
 			&app_route.PaymentMinVersion,
 			&app_route.BuyCourse,
 			&app_route.FeedbackUrl,
+			&app_route.BaseUrl,
 			&app_route.CreatedAt,
 			&app_route.UpdatedAt,
 		)
@@ -235,6 +239,11 @@ func (r *AppRouteRepo) Update(req *m.AppRouteUpdateReq) (*m.Void, error) {
 
 	conditions = append(conditions, " feedback_url = $"+strconv.Itoa(len(args)+1))
 	args = append(args, req.FeedbackUrl)
+
+	if req.BaseUrl != nil {
+		conditions = append(conditions, " base_url = $"+strconv.Itoa(len(args)+1))
+		args = append(args, strings.TrimRight(strings.TrimSpace(*req.BaseUrl), "/"))
+	}
 
 	if len(conditions) == 0 {
 		return nil, fmt.Errorf("no fields to update")

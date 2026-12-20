@@ -8818,6 +8818,11 @@ const docTemplate = `{
                 "app_version": {
                     "type": "object"
                 },
+                "base_url": {
+                    "description": "BaseUrl yangi ilova so'rovlarni yuboradigan API manzili. Bo'sh: ilova o'z default manzilini ishlatadi.",
+                    "type": "string",
+                    "example": "https://api2.imedteam.uz"
+                },
                 "buy_course": {
                     "type": "boolean",
                     "example": true
@@ -8860,6 +8865,11 @@ const docTemplate = `{
                 },
                 "app_version": {
                     "type": "object"
+                },
+                "base_url": {
+                    "description": "BaseUrl berilmasa (null) eski qiymat saqlanadi.",
+                    "type": "string",
+                    "example": "https://api2.imedteam.uz"
                 },
                 "buy_course": {
                     "type": "boolean",

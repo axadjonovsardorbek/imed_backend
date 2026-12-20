@@ -25,8 +25,10 @@ type AppRouteRes struct {
 	AppLinks          AppLinksRes   `json:"app_links" swaggertype:"object"`
 	PaymentMinVersion string        `json:"payment_min_version" example:"1.0.5"`
 	BuyCourse         bool          `json:"buy_course" db:"buy_course" example:"true"`
-	CreatedAt         string        `json:"created_at" example:"2026-02-10T10:00:00Z"`
-	UpdatedAt         string        `json:"updated_at" example:"2026-02-10T10:00:00Z"`
+	// BaseUrl yangi ilova so'rovlarni yuboradigan API manzili. Bo'sh: ilova o'z default manzilini ishlatadi.
+	BaseUrl   string `json:"base_url" example:"https://api2.imedteam.uz"`
+	CreatedAt string `json:"created_at" example:"2026-02-10T10:00:00Z"`
+	UpdatedAt string `json:"updated_at" example:"2026-02-10T10:00:00Z"`
 }
 
 type AppRouteCreateReq struct {
@@ -41,6 +43,7 @@ type AppRouteCreateReq struct {
 
 type AppRouteUpdateReq struct {
 	Id                string        `json:"id" binding:"required"`
+	BaseUrl           *string       `json:"base_url"`
 	CallCenter        string        `json:"call_center" db:"call_center" example:"+998901234567"`
 	SupportUrl        string        `json:"support_url" db:"support_url" example:"https://t.me/support"`
 	FeedbackUrl       string        `json:"feedback_url" db:"feedback_url" example:"https://t.me/feedback"`
@@ -51,6 +54,8 @@ type AppRouteUpdateReq struct {
 }
 
 type AppRouteUpdateBody struct {
+	// BaseUrl berilmasa (null) eski qiymat saqlanadi.
+	BaseUrl           *string       `json:"base_url" example:"https://api2.imedteam.uz"`
 	CallCenter        string        `json:"call_center" db:"call_center" example:"+998901234567"`
 	SupportUrl        string        `json:"support_url" db:"support_url" example:"https://t.me/support"`
 	FeedbackUrl       string        `json:"feedback_url" db:"feedback_url" example:"https://t.me/feedback"`
