@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	m "imed/pkg/models"
 
@@ -153,6 +154,14 @@ func (h *Handler) UpdateAppRoute(c *gin.Context) {
 	req.AppLinks = body.AppLinks
 	req.PaymentMinVersion = body.PaymentMinVersion
 	req.BuyCourse = body.BuyCourse
+	req.BaseUrl = body.BaseUrl
+	if body.BaseUrl != nil {
+		u := strings.TrimSpace(*body.BaseUrl)
+		if u != "" && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://") {
+			c.JSON(400, gin.H{"message": "invalid base_url"})
+			return
+		}
+	}
 
 	err := validateAppRouteCreate(m.AppRouteCreateReq{
 		CallCenter:        req.CallCenter,

@@ -156,6 +156,11 @@ definitions:
         type: object
       app_version:
         type: object
+      base_url:
+        description: 'BaseUrl yangi ilova so''rovlarni yuboradigan API manzili. Bo''sh:
+          ilova o''z default manzilini ishlatadi.'
+        example: https://api2.imedteam.uz
+        type: string
       buy_course:
         example: true
         type: boolean
@@ -187,6 +192,10 @@ definitions:
         type: object
       app_version:
         type: object
+      base_url:
+        description: BaseUrl berilmasa (null) eski qiymat saqlanadi.
+        example: https://api2.imedteam.uz
+        type: string
       buy_course:
         example: true
         type: boolean
